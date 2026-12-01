@@ -69,3 +69,16 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Backend environment
+backend/.env
+backend/.env.*
+
+# Frontend environment
+frontend/.env
+frontend/.env.*

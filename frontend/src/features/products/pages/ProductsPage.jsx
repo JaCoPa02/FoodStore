@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   Badge,
   Box,
+  Typography,
   Drawer,
   Fab,
   Paper,
@@ -10,30 +11,18 @@ import {
   useTheme,
 } from "@mui/material";
 
-import { SlidersHorizontal, ShoppingCart, X } from "lucide-react";
+import { SlidersHorizontal, ShoppingCart } from "lucide-react";
 
 import ProductFilters from "../components/ProductFilters";
 import ProductGrid from "../components/ProductGrid";
 import ProductPagination from "../components/ProductPagination";
 import CartPanel from "../components/CartPanel";
+import CheckoutDialog from "../../../components/CheckoutDialog";
 
-import { categories, products } from "../data/products";
+import useProducts from "../hooks/useProducts";
+import useGuestCart from "../../cart/hooks/useGuestCart";
 
 const PRODUCTS_PER_PAGE = 6;
-
-// ------------------------------------
-// Product price helpers
-// ------------------------------------
-
-const productPrices = products
-  .map((product) => Number(product.price))
-  .filter((price) => Number.isFinite(price));
-
-const MIN_PRODUCT_PRICE =
-  productPrices.length > 0 ? Math.floor(Math.min(...productPrices)) : 0;
-
-const MAX_PRODUCT_PRICE =
-  productPrices.length > 0 ? Math.ceil(Math.max(...productPrices)) : 1000;
 
 // ------------------------------------
 // Product helpers
@@ -67,19 +56,36 @@ export default function ProductsPage() {
   const theme = useTheme();
 
   // ------------------------------------
+  // Backend product data
+  // ------------------------------------
+
+  const { products = [], categories = [], loading, error } = useProducts();
+
+  const categoryOptions = useMemo(
+    () => ["All", ...categories.map((category) => category.name)],
+    [categories],
+  );
+
+  const productPrices = useMemo(
+    () =>
+      products
+        .map((product) => Number(product.price))
+        .filter((price) => Number.isFinite(price)),
+    [products],
+  );
+
+  const MIN_PRODUCT_PRICE =
+    productPrices.length > 0 ? Math.floor(Math.min(...productPrices)) : 0;
+
+  const MAX_PRODUCT_PRICE =
+    productPrices.length > 0 ? Math.ceil(Math.max(...productPrices)) : 1000;
+
+  // ------------------------------------
   // Responsive breakpoints
   // ------------------------------------
 
-  // Mobile and tablet:
-  // One visible panel: products.
   const isMobileTablet = useMediaQuery(theme.breakpoints.down("md"));
 
-  // Smaller laptop:
-  // Two panels: filters + products.
-  const isSmallLaptop = useMediaQuery(theme.breakpoints.between("md", "xl"));
-
-  // Large laptop / desktop:
-  // Three panels: filters + products + cart.
   const isLargeLaptop = useMediaQuery(theme.breakpoints.up("xl"));
 
   const isShortScreen = useMediaQuery("(max-height: 760px)");
@@ -92,10 +98,13 @@ export default function ProductsPage() {
 
   const [selectedCategory, setSelectedCategory] = useState("All");
 
-  const [priceRange, setPriceRange] = useState([
-    MIN_PRODUCT_PRICE,
-    MAX_PRODUCT_PRICE,
-  ]);
+  const [priceRange, setPriceRange] = useState([0, 1000]);
+
+  useEffect(() => {
+    if (products.length > 0) {
+      setPriceRange([MIN_PRODUCT_PRICE, MAX_PRODUCT_PRICE]);
+    }
+  }, [products.length, MIN_PRODUCT_PRICE, MAX_PRODUCT_PRICE]);
 
   const [minRating, setMinRating] = useState(0);
 
@@ -104,18 +113,26 @@ export default function ProductsPage() {
   const [sortBy, setSortBy] = useState("popular");
 
   // ------------------------------------
-  // Pagination states
+  // Backend guest cart
+  // ------------------------------------
+
+  const {
+    cart,
+    subtotal,
+    totalItems: cartItemCount,
+    addToCart,
+    increaseQuantity,
+    decreaseQuantity,
+    removeFromCart,
+  } = useGuestCart();
+
+  // ------------------------------------
+  // Pagination state
   // ------------------------------------
 
   const [currentPage, setCurrentPage] = useState(0);
 
   const [animationDirection, setAnimationDirection] = useState("down");
-
-  // ------------------------------------
-  // Cart states
-  // ------------------------------------
-
-  const [cart, setCart] = useState([]);
 
   // ------------------------------------
   // Drawer states
@@ -124,6 +141,21 @@ export default function ProductsPage() {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+
+  // ------------------------------------
+  // Checkout dialog state
+  // ------------------------------------
+
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  const handleOpenCheckout = () => {
+    setCartDrawerOpen(false);
+    setCheckoutOpen(true);
+  };
+
+  const handleCloseCheckout = () => {
+    setCheckoutOpen(false);
+  };
 
   // ------------------------------------
   // Filtering and sorting
@@ -184,7 +216,15 @@ export default function ProductsPage() {
     }
 
     return filtered;
-  }, [search, selectedCategory, priceRange, minRating, onlyAvailable, sortBy]);
+  }, [
+    products,
+    search,
+    selectedCategory,
+    priceRange,
+    minRating,
+    onlyAvailable,
+    sortBy,
+  ]);
 
   // ------------------------------------
   // Pagination
@@ -261,75 +301,69 @@ export default function ProductsPage() {
   // Cart handlers
   // ------------------------------------
 
-  const handleAddToCart = (product) => {
-    setCart((previousCart) => {
-      const existingItem = previousCart.find((item) => item.id === product.id);
-
-      if (existingItem) {
-        return previousCart.map((item) =>
-          item.id === product.id
-            ? {
-                ...item,
-                quantity: item.quantity + 1,
-              }
-            : item,
-        );
-      }
-
-      return [
-        ...previousCart,
-        {
-          ...product,
-          quantity: 1,
-        },
-      ];
-    });
+  const handleAddToCart = async (product) => {
+    try {
+      await addToCart(product);
+    } catch (err) {
+      console.error("Failed to add product to cart:", err);
+    }
   };
 
-  const handleIncrease = (productId) => {
-    setCart((previousCart) =>
-      previousCart.map((item) =>
-        item.id === productId
-          ? {
-              ...item,
-              quantity: item.quantity + 1,
-            }
-          : item,
-      ),
+  // CartPanel can pass either the cart item ID
+  // or the product ID. Find the matching cart item.
+
+  const findCartItem = (id) => {
+    return cart.find(
+      (item) =>
+        String(item.cartItemId) === String(id) ||
+        String(item.id) === String(id),
     );
   };
 
-  const handleDecrease = (productId) => {
-    setCart((previousCart) =>
-      previousCart
-        .map((item) =>
-          item.id === productId
-            ? {
-                ...item,
-                quantity: item.quantity - 1,
-              }
-            : item,
-        )
-        .filter((item) => item.quantity > 0),
-    );
+  const handleIncrease = async (id) => {
+    const cartItem = findCartItem(id);
+
+    if (!cartItem) {
+      console.error("Cart item not found for increase:", id, cart);
+      return;
+    }
+
+    try {
+      await increaseQuantity(cartItem);
+    } catch (err) {
+      console.error("Failed to increase cart quantity:", err);
+    }
   };
 
-  const handleRemove = (productId) => {
-    setCart((previousCart) =>
-      previousCart.filter((item) => item.id !== productId),
-    );
+  const handleDecrease = async (id) => {
+    const cartItem = findCartItem(id);
+
+    if (!cartItem) {
+      console.error("Cart item not found for decrease:", id, cart);
+      return;
+    }
+
+    try {
+      await decreaseQuantity(cartItem);
+    } catch (err) {
+      console.error("Failed to decrease cart quantity:", err);
+    }
   };
 
-  // ------------------------------------
-  // Cart calculations
-  // ------------------------------------
+  const handleRemove = async (id) => {
+    const cartItem = findCartItem(id);
 
-  const subtotal = cart.reduce(
-    (total, item) => total + Number(item.price) * item.quantity,
-    0,
-  );
+    if (!cartItem) {
+      console.error("Cart item not found for removal:", id, cart);
+      return;
+    }
 
-  const cartItemCount = cart.reduce((total, item) => total + item.quantity, 0);
+    try {
+      await removeFromCart(cartItem);
+    } catch (err) {
+      console.error("Failed to remove cart item:", err);
+    }
+  };
 
   // ------------------------------------
   // Shared filters
@@ -337,7 +371,7 @@ export default function ProductsPage() {
 
   const filtersContent = (
     <ProductFilters
-      categories={categories}
+      categories={categoryOptions}
       selectedCategory={selectedCategory}
       onCategoryChange={handleCategoryChange}
       search={search}
@@ -366,6 +400,7 @@ export default function ProductsPage() {
       onDecrease={handleDecrease}
       onRemove={handleRemove}
       subtotal={subtotal}
+      onCheckout={handleOpenCheckout}
     />
   );
 
@@ -382,6 +417,7 @@ export default function ProductsPage() {
         minHeight: 0,
         overflow: "hidden",
         position: "relative",
+
         py: {
           xs: 1,
           lg: 2,
@@ -399,11 +435,7 @@ export default function ProductsPage() {
 
           gridTemplateColumns: {
             xs: "minmax(0, 1fr)",
-
-            // Smaller laptop: filters + products
             md: "220px minmax(0, 1fr)",
-
-            // Large laptop: filters + products + cart
             xl: "260px minmax(0, 1fr) 320px",
           },
 
@@ -419,10 +451,7 @@ export default function ProductsPage() {
           overflow: "hidden",
         }}
       >
-        {/* --------------------------------
-            LEFT FILTER PANEL
-            Laptop and larger only
-        -------------------------------- */}
+        {/* LEFT FILTER PANEL */}
 
         {!isMobileTablet && (
           <Paper
@@ -446,12 +475,7 @@ export default function ProductsPage() {
           </Paper>
         )}
 
-        {/* --------------------------------
-            MIDDLE PRODUCTS PANEL
-
-            The product list scrolls inside
-            this panel, not the page body.
-        -------------------------------- */}
+        {/* MIDDLE PRODUCTS PANEL */}
 
         <Paper
           elevation={0}
@@ -472,7 +496,8 @@ export default function ProductsPage() {
             flexDirection: "column",
           }}
         >
-          {/* Scroll container for product cards */}
+          {/* Product scroll container */}
+
           <Box
             sx={{
               flex: "1 1 0",
@@ -483,13 +508,11 @@ export default function ProductsPage() {
               overflowX: "hidden",
               overscrollBehavior: "contain",
 
-              // Space between the scrollbar and the product cards
               p: {
                 xs: 1.5,
                 md: 1,
               },
 
-              // Thin scrollbar (Firefox)
               scrollbarWidth: "none",
 
               "&::-webkit-scrollbar": {
@@ -498,17 +521,57 @@ export default function ProductsPage() {
               },
             }}
           >
-            <ProductGrid
-              products={visibleProducts}
-              onAddToCart={handleAddToCart}
-              animationDirection={animationDirection}
-              pageKey={safeCurrentPage}
-              compactHeight={isShortScreen}
-              mobileLayout={isMobileTablet}
-            />
+            {loading ? (
+              <Box
+                sx={{
+                  minHeight: 240,
+                  display: "grid",
+                  placeItems: "center",
+                  color: "text.secondary",
+                }}
+              >
+                <Typography>Loading products...</Typography>
+              </Box>
+            ) : error ? (
+              <Box
+                sx={{
+                  minHeight: 240,
+                  display: "grid",
+                  placeItems: "center",
+                  px: 2,
+                  textAlign: "center",
+                }}
+              >
+                <Typography color="error">{error}</Typography>
+              </Box>
+            ) : filteredProducts.length === 0 ? (
+              <Box
+                sx={{
+                  minHeight: 240,
+                  display: "grid",
+                  placeItems: "center",
+                  px: 2,
+                  textAlign: "center",
+                }}
+              >
+                <Typography color="text.secondary">
+                  No products found.
+                </Typography>
+              </Box>
+            ) : (
+              <ProductGrid
+                products={visibleProducts}
+                onAddToCart={handleAddToCart}
+                animationDirection={animationDirection}
+                pageKey={safeCurrentPage}
+                compactHeight={isShortScreen}
+                mobileLayout={isMobileTablet}
+              />
+            )}
           </Box>
 
-          {/* Pagination remains at the bottom */}
+          {/* Pagination */}
+
           <Box
             sx={{
               flexShrink: 0,
@@ -526,10 +589,7 @@ export default function ProductsPage() {
           </Box>
         </Paper>
 
-        {/* --------------------------------
-            RIGHT CART PANEL
-            Large laptop and larger only
-        -------------------------------- */}
+        {/* RIGHT CART PANEL */}
 
         {isLargeLaptop && (
           <Paper
@@ -570,10 +630,7 @@ export default function ProductsPage() {
         )}
       </Box>
 
-      {/* --------------------------------
-          FLOATING FILTER BUTTON
-          Mobile and tablet
-      -------------------------------- */}
+      {/* FLOATING FILTER BUTTON */}
 
       {isMobileTablet && (
         <Fab
@@ -593,10 +650,7 @@ export default function ProductsPage() {
         </Fab>
       )}
 
-      {/* --------------------------------
-          FLOATING CART BUTTON
-          Mobile, tablet, smaller laptop
-      -------------------------------- */}
+      {/* FLOATING CART BUTTON */}
 
       {!isLargeLaptop && (
         <Fab
@@ -618,9 +672,7 @@ export default function ProductsPage() {
         </Fab>
       )}
 
-      {/* --------------------------------
-          FILTER DRAWER
-      -------------------------------- */}
+      {/* FILTER DRAWER */}
 
       <Drawer
         anchor="left"
@@ -657,10 +709,7 @@ export default function ProductsPage() {
         </Box>
       </Drawer>
 
-      {/* --------------------------------
-          CART DRAWER
-          Mobile, tablet, smaller laptop
-      -------------------------------- */}
+      {/* CART DRAWER */}
 
       <Drawer
         anchor="right"
@@ -698,15 +747,18 @@ export default function ProductsPage() {
             overflow: "hidden",
           }}
         >
-          <CartPanel
-            cart={cart}
-            onIncrease={handleIncrease}
-            onDecrease={handleDecrease}
-            onRemove={handleRemove}
-            subtotal={subtotal}
-          />
+          {cartContent}
         </Box>
       </Drawer>
+
+      {/* CHECKOUT DIALOG */}
+
+      <CheckoutDialog
+        open={checkoutOpen}
+        onClose={handleCloseCheckout}
+        cart={cart}
+        subtotal={subtotal}
+      />
     </Box>
   );
 }

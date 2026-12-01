@@ -9,12 +9,22 @@ import {
 } from "@mui/material";
 
 import { Plus, Star } from "lucide-react";
+import { useState } from "react";
 
 export default function ProductCard({ product, onAddToCart }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
+  const [imageError, setImageError] = useState(false);
+
   const rating = Math.min(5, Math.max(0, Number(product.rating) || 0));
+
+  const productImage = product.imageUrl || product.image;
+
+  const productEmoji =
+    product.emoji || (product.type === "BUNDLE" ? "🍔🍟🥤" : "🍽️");
+
+  const showImage = productImage && !imageError;
 
   return (
     <Paper
@@ -32,8 +42,6 @@ export default function ProductCard({ product, onAddToCart }) {
         backgroundColor: "background.paper",
         color: "text.primary",
 
-        perspective: "800px",
-
         transition: "transform 200ms ease, box-shadow 200ms ease",
 
         "&:hover": {
@@ -47,8 +55,7 @@ export default function ProductCard({ product, onAddToCart }) {
           },
 
           "& .product-image": {
-            transform:
-              "translateY(-8px) rotateX(12deg) rotateY(-12deg) scale(1.12)",
+            transform: "translate(-50%, -50%) scale(1.08)",
           },
         },
 
@@ -62,7 +69,6 @@ export default function ProductCard({ product, onAddToCart }) {
         },
       }}
     >
-      {/* IMAGE AREA - THEME BACKGROUND */}
       <Box
         sx={{
           position: "relative",
@@ -73,13 +79,10 @@ export default function ProductCard({ product, onAddToCart }) {
 
           overflow: "hidden",
 
-          // Theme-based image background
-          backgroundColor: isDark ? "#494848" : "#f0ebeb",
-
           transition: "background-color 250ms ease",
         }}
       >
-        {/* Decorative glass circle */}
+        {/* Decorative circle */}
         <Box
           className="product-circle"
           sx={{
@@ -107,7 +110,7 @@ export default function ProductCard({ product, onAddToCart }) {
           }}
         />
 
-        {/* CATEGORY GLASS BADGE */}
+        {/* Category badge */}
         <Chip
           icon={
             <Box
@@ -121,7 +124,11 @@ export default function ProductCard({ product, onAddToCart }) {
               }}
             />
           }
-          label={product.category}
+          label={
+            typeof product.category === "object"
+              ? product.category?.name || "Uncategorized"
+              : product.category || "Uncategorized"
+          }
           size="small"
           sx={{
             position: "absolute",
@@ -162,38 +169,68 @@ export default function ProductCard({ product, onAddToCart }) {
           }}
         />
 
-        {/* 3D PRODUCT EMOJI */}
+        {/* Product image or not-found emoji */}
         <Box
           className="product-image"
           sx={{
-            position: "relative",
+            position: "absolute",
             zIndex: 1,
 
-            width: "100%",
-            height: "100%",
+            top: "50%",
+            left: "50%",
+
+            width: 180,
+            height: 180,
 
             display: "grid",
             placeItems: "center",
 
-            fontSize: {
-              xs: 76,
-              md: 88,
-            },
-
-            lineHeight: 1,
-
-            transformStyle: "preserve-3d",
+            transform: "translate(-50%, -50%)",
             transformOrigin: "center",
 
-            filter: "drop-shadow(0 12px 8px rgba(0,0,0,0.18))",
+            transition: "transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1)",
 
-            transition: "transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+            pointerEvents: "none",
           }}
         >
-          {product.emoji}
+          {showImage ? (
+            <Box
+              component="img"
+              src={productImage}
+              alt={product.name}
+              onError={() => setImageError(true)}
+              sx={{
+                width: "100%",
+                height: "100%",
+
+                objectFit: "contain",
+                objectPosition: "center",
+
+                display: "block",
+
+                backgroundColor: "transparent",
+
+                border: 0,
+                outline: 0,
+
+                filter: "drop-shadow(0 12px 8px rgba(0,0,0,0.18))",
+              }}
+            />
+          ) : (
+            <Typography
+              component="span"
+              sx={{
+                fontSize: 76,
+                lineHeight: 1,
+                userSelect: "none",
+              }}
+            >
+              🚫
+            </Typography>
+          )}
         </Box>
 
-        {/* UNAVAILABLE OVERLAY */}
+        {/* Unavailable overlay */}
         {!product.available && (
           <Box
             sx={{
@@ -220,7 +257,7 @@ export default function ProductCard({ product, onAddToCart }) {
         )}
       </Box>
 
-      {/* PRODUCT DETAILS */}
+      {/* Product details */}
       <Box
         sx={{
           flex: "4 0 0",
@@ -232,11 +269,10 @@ export default function ProductCard({ product, onAddToCart }) {
           display: "flex",
           flexDirection: "column",
 
-
           transition: "background-color 250ms ease",
         }}
       >
-        {/* PRODUCT NAME */}
+        {/* Product name */}
         <Typography
           sx={{
             fontSize: 16,
@@ -255,7 +291,7 @@ export default function ProductCard({ product, onAddToCart }) {
           {product.name}
         </Typography>
 
-        {/* DESCRIPTION */}
+        {/* Description */}
         <Box
           sx={{
             mt: 1,
@@ -291,7 +327,7 @@ export default function ProductCard({ product, onAddToCart }) {
           </Typography>
         </Box>
 
-        {/* PRODUCT RATING */}
+        {/* Product rating */}
         <Box
           sx={{
             display: "flex",
@@ -335,7 +371,7 @@ export default function ProductCard({ product, onAddToCart }) {
           </Typography>
         </Box>
 
-        {/* PRICE + ADD TO ORDER */}
+        {/* Price and add to order */}
         <Box
           sx={{
             display: "flex",
