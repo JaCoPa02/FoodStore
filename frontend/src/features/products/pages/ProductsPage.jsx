@@ -1,56 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  Badge,
-  Box,
-  Typography,
-  Drawer,
-  Fab,
-  Paper,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Box, useMediaQuery, useTheme } from "@mui/material";
 
-import { SlidersHorizontal, ShoppingCart } from "lucide-react";
+import ProductsPageLayout from "../components/ProductsPageLayout";
+import ProductsPageDrawers from "../components/ProductsPageDrawers";
+import ProductsPageCheckout from "../components/ProductsPageCheckout";
 
 import ProductFilters from "../components/ProductFilters";
-import ProductGrid from "../components/ProductGrid";
-import ProductPagination from "../components/ProductPagination";
 import CartPanel from "../components/CartPanel";
-import CheckoutDialog from "../../../components/CheckoutDialog";
+
+import {
+  getProductRating,
+  getProductAvailability,
+  getProductPopularity,
+} from "../utils/productUtils";
 
 import useProducts from "../hooks/useProducts";
 import useGuestCart from "../../cart/hooks/useGuestCart";
 
+import { placeOrder } from "../../../services/orderService";
+
 const PRODUCTS_PER_PAGE = 6;
-
-// ------------------------------------
-// Product helpers
-// ------------------------------------
-
-const getProductRating = (product) => {
-  const rating = Number(product.rating);
-
-  return Number.isFinite(rating) ? rating : 0;
-};
-
-const getProductAvailability = (product) => {
-  if (typeof product.available === "boolean") {
-    return product.available;
-  }
-
-  if (typeof product.isAvailable === "boolean") {
-    return product.isAvailable;
-  }
-
-  return true;
-};
-
-const getProductPopularity = (product) => {
-  const popularity = Number(product.popularity ?? product.sales ?? 0);
-
-  return Number.isFinite(popularity) ? popularity : 0;
-};
 
 export default function ProductsPage() {
   const theme = useTheme();
@@ -113,7 +83,7 @@ export default function ProductsPage() {
   const [sortBy, setSortBy] = useState("popular");
 
   // ------------------------------------
-  // Backend guest cart
+  // Guest cart
   // ------------------------------------
 
   const {
@@ -127,7 +97,7 @@ export default function ProductsPage() {
   } = useGuestCart();
 
   // ------------------------------------
-  // Pagination state
+  // Pagination
   // ------------------------------------
 
   const [currentPage, setCurrentPage] = useState(0);
@@ -143,7 +113,7 @@ export default function ProductsPage() {
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   // ------------------------------------
-  // Checkout dialog state
+  // Checkout state
   // ------------------------------------
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -227,7 +197,7 @@ export default function ProductsPage() {
   ]);
 
   // ------------------------------------
-  // Pagination
+  // Pagination calculations
   // ------------------------------------
 
   const totalPages = Math.max(
@@ -308,9 +278,6 @@ export default function ProductsPage() {
       console.error("Failed to add product to cart:", err);
     }
   };
-
-  // CartPanel can pass either the cart item ID
-  // or the product ID. Find the matching cart item.
 
   const findCartItem = (id) => {
     return cart.find(
@@ -405,7 +372,7 @@ export default function ProductsPage() {
   );
 
   // ------------------------------------
-  // Page layout
+  // Page components
   // ------------------------------------
 
   return (
@@ -417,347 +384,47 @@ export default function ProductsPage() {
         minHeight: 0,
         overflow: "hidden",
         position: "relative",
-
-        py: {
-          xs: 1,
-          lg: 2,
-        },
       }}
     >
-      <Box
-        sx={{
-          width: "100%",
-          height: "100%",
-          minWidth: 0,
-          minHeight: 0,
+      <ProductsPageLayout
+        isMobileTablet={isMobileTablet}
+        isLargeLaptop={isLargeLaptop}
+        isShortScreen={isShortScreen}
+        filtersContent={filtersContent}
+        cartContent={cartContent}
+        loading={loading}
+        error={error}
+        filteredProducts={filteredProducts}
+        visibleProducts={visibleProducts}
+        handleAddToCart={handleAddToCart}
+        animationDirection={animationDirection}
+        safeCurrentPage={safeCurrentPage}
+        totalPages={totalPages}
+        handlePreviousPage={handlePreviousPage}
+        handleNextPage={handleNextPage}
+      />
 
-          display: "grid",
+      <ProductsPageDrawers
+        isMobileTablet={isMobileTablet}
+        isLargeLaptop={isLargeLaptop}
+        filterDrawerOpen={filterDrawerOpen}
+        setFilterDrawerOpen={setFilterDrawerOpen}
+        cartDrawerOpen={cartDrawerOpen}
+        setCartDrawerOpen={setCartDrawerOpen}
+        filtersContent={filtersContent}
+        cartContent={cartContent}
+        cartItemCount={cartItemCount}
+      />
 
-          gridTemplateColumns: {
-            xs: "minmax(0, 1fr)",
-            md: "220px minmax(0, 1fr)",
-            xl: "260px minmax(0, 1fr) 320px",
-          },
-
-          gridTemplateRows: "minmax(0, 1fr)",
-
-          gap: {
-            xs: 0,
-            sm: 1,
-            md: 1.5,
-            xl: 2,
-          },
-
-          overflow: "hidden",
-        }}
-      >
-        {/* LEFT FILTER PANEL */}
-
-        {!isMobileTablet && (
-          <Paper
-            elevation={0}
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-
-              width: "100%",
-              height: "100%",
-
-              minWidth: 0,
-              minHeight: 0,
-
-              overflow: "hidden",
-
-              borderRadius: 1,
-            }}
-          >
-            {filtersContent}
-          </Paper>
-        )}
-
-        {/* MIDDLE PRODUCTS PANEL */}
-
-        <Paper
-          elevation={0}
-          sx={{
-            position: "relative",
-
-            width: "100%",
-            height: "100%",
-
-            minWidth: 0,
-            minHeight: 0,
-
-            overflow: "hidden",
-
-            backgroundColor: "transparent",
-
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {/* Product scroll container */}
-
-          <Box
-            sx={{
-              flex: "1 1 0",
-              minWidth: 0,
-              minHeight: 0,
-
-              overflowY: "auto",
-              overflowX: "hidden",
-              overscrollBehavior: "contain",
-
-              p: {
-                xs: 1.5,
-                md: 1,
-              },
-
-              scrollbarWidth: "none",
-
-              "&::-webkit-scrollbar": {
-                display: "none",
-                width: 0,
-              },
-            }}
-          >
-            {loading ? (
-              <Box
-                sx={{
-                  minHeight: 240,
-                  display: "grid",
-                  placeItems: "center",
-                  color: "text.secondary",
-                }}
-              >
-                <Typography>Loading products...</Typography>
-              </Box>
-            ) : error ? (
-              <Box
-                sx={{
-                  minHeight: 240,
-                  display: "grid",
-                  placeItems: "center",
-                  px: 2,
-                  textAlign: "center",
-                }}
-              >
-                <Typography color="error">{error}</Typography>
-              </Box>
-            ) : filteredProducts.length === 0 ? (
-              <Box
-                sx={{
-                  minHeight: 240,
-                  display: "grid",
-                  placeItems: "center",
-                  px: 2,
-                  textAlign: "center",
-                }}
-              >
-                <Typography color="text.secondary">
-                  No products found.
-                </Typography>
-              </Box>
-            ) : (
-              <ProductGrid
-                products={visibleProducts}
-                onAddToCart={handleAddToCart}
-                animationDirection={animationDirection}
-                pageKey={safeCurrentPage}
-                compactHeight={isShortScreen}
-                mobileLayout={isMobileTablet}
-              />
-            )}
-          </Box>
-
-          {/* Pagination */}
-
-          <Box
-            sx={{
-              flexShrink: 0,
-              width: "100%",
-              borderRadius: 1,
-              backgroundColor: "background.paper",
-            }}
-          >
-            <ProductPagination
-              currentPage={safeCurrentPage}
-              totalPages={totalPages}
-              onPrevious={handlePreviousPage}
-              onNext={handleNextPage}
-            />
-          </Box>
-        </Paper>
-
-        {/* RIGHT CART PANEL */}
-
-        {isLargeLaptop && (
-          <Paper
-            elevation={0}
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-
-              flex: "1 1 0",
-              width: "100%",
-              height: "100%",
-
-              minWidth: 0,
-              minHeight: 0,
-
-              overflow: "hidden",
-
-              borderRadius: 1,
-            }}
-          >
-            <Box
-              sx={{
-                flex: "1 1 0",
-                minWidth: 0,
-                minHeight: 0,
-
-                display: "flex",
-                flexDirection: "column",
-
-                overflow: "hidden",
-
-                p: 2,
-              }}
-            >
-              {cartContent}
-            </Box>
-          </Paper>
-        )}
-      </Box>
-
-      {/* FLOATING FILTER BUTTON */}
-
-      {isMobileTablet && (
-        <Fab
-          size="medium"
-          color="primary"
-          aria-label="Open filters"
-          onClick={() => setFilterDrawerOpen(true)}
-          sx={{
-            position: "absolute",
-            left: 16,
-            bottom: 16,
-            zIndex: 20,
-            boxShadow: 3,
-          }}
-        >
-          <SlidersHorizontal size={20} />
-        </Fab>
-      )}
-
-      {/* FLOATING CART BUTTON */}
-
-      {!isLargeLaptop && (
-        <Fab
-          size="medium"
-          color="primary"
-          aria-label="Open cart"
-          onClick={() => setCartDrawerOpen(true)}
-          sx={{
-            position: "absolute",
-            right: 16,
-            bottom: 16,
-            zIndex: 20,
-            boxShadow: 3,
-          }}
-        >
-          <Badge badgeContent={cartItemCount} color="error" overlap="circular">
-            <ShoppingCart size={20} />
-          </Badge>
-        </Fab>
-      )}
-
-      {/* FILTER DRAWER */}
-
-      <Drawer
-        anchor="left"
-        open={filterDrawerOpen}
-        onClose={() => setFilterDrawerOpen(false)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: {
-                xs: "min(86vw, 320px)",
-                sm: 340,
-              },
-
-              maxWidth: "100%",
-              height: "100dvh",
-
-              overflow: "hidden",
-
-              display: "flex",
-              flexDirection: "column",
-            },
-          },
-        }}
-      >
-        <Box
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            p: 1,
-            overflow: "hidden",
-          }}
-        >
-          {filtersContent}
-        </Box>
-      </Drawer>
-
-      {/* CART DRAWER */}
-
-      <Drawer
-        anchor="right"
-        open={cartDrawerOpen}
-        onClose={() => setCartDrawerOpen(false)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: {
-                xs: "min(86vw, 320px)",
-                sm: 340,
-              },
-
-              maxWidth: "100%",
-              height: "100dvh",
-
-              overflow: "hidden",
-
-              display: "flex",
-              flexDirection: "column",
-            },
-          },
-        }}
-      >
-        <Box
-          sx={{
-            width: "100%",
-            height: "100%",
-            minHeight: 0,
-            flex: "1 1 0",
-
-            display: "flex",
-            flexDirection: "column",
-            p: 1.5,
-            overflow: "hidden",
-          }}
-        >
-          {cartContent}
-        </Box>
-      </Drawer>
-
-      {/* CHECKOUT DIALOG */}
-
-      <CheckoutDialog
+      <ProductsPageCheckout
         open={checkoutOpen}
         onClose={handleCloseCheckout}
         cart={cart}
         subtotal={subtotal}
+        increaseQuantity={increaseQuantity}
+        decreaseQuantity={decreaseQuantity}
+        removeFromCart={removeFromCart}
+        onPlaceOrder={(orderDetails) => placeOrder(orderDetails, cart)}
       />
     </Box>
   );
