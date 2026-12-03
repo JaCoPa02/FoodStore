@@ -1,0 +1,191 @@
+
+package com.ciiccstore.foodstore.order.dto;
+
+import com.ciiccstore.foodstore.order.Order;
+import com.ciiccstore.foodstore.order.OrderItem;
+import com.ciiccstore.foodstore.order.OrderItemComponent;
+import com.ciiccstore.foodstore.order.OrderStatus;
+import com.ciiccstore.foodstore.order.OrderType;
+import com.ciiccstore.foodstore.order.PaymentMethod;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public class OrderTrackingResponse {
+
+    private String orderCode;
+    private String customerName;
+    private OrderType orderType;
+    private String tableNumber;
+    private PaymentMethod paymentMethod;
+    private OrderStatus status;
+    private BigDecimal subtotal;
+    private BigDecimal total;
+    private LocalDateTime createdAt;
+    private List<OrderItemResponse> items;
+
+    public OrderTrackingResponse() {
+    }
+
+    public static OrderTrackingResponse from(Order order) {
+
+        OrderTrackingResponse response = new OrderTrackingResponse();
+
+        response.orderCode = order.getOrderCode();
+        response.customerName = order.getCustomerName();
+        response.orderType = order.getOrderType();
+        response.tableNumber = order.getTableNumber();
+        response.paymentMethod = order.getPaymentMethod();
+        response.status = order.getStatus();
+        response.subtotal = order.getSubtotal();
+        response.total = order.getTotal();
+        response.createdAt = order.getCreatedAt();
+
+        response.items = order.getItems()
+                .stream()
+                .map(OrderItemResponse::from)
+                .toList();
+
+        return response;
+    }
+
+    public String getOrderCode() {
+        return orderCode;
+    }
+
+    public String getCustomerName() {
+        return customerName;
+    }
+
+    public OrderType getOrderType() {
+        return orderType;
+    }
+
+    public String getTableNumber() {
+        return tableNumber;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+
+    public BigDecimal getSubtotal() {
+        return subtotal;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public List<OrderItemResponse> getItems() {
+        return items;
+    }
+
+    public static class OrderItemResponse {
+
+        private Long productId;
+        private String productName;
+        private String imageUrl;
+        private BigDecimal unitPrice;
+        private int quantity;
+        private BigDecimal lineTotal;
+        private List<ComponentResponse> components;
+
+        public OrderItemResponse() {
+        }
+
+        public static OrderItemResponse from(OrderItem item) {
+
+            OrderItemResponse response = new OrderItemResponse();
+
+            response.productId = item.getProduct() == null
+                    ? null
+                    : item.getProduct().getId();
+
+            response.productName = item.getProductName();
+            response.imageUrl = item.getImageUrl();
+            response.unitPrice = item.getUnitPrice();
+            response.quantity = item.getQuantity();
+            response.lineTotal = item.getLineTotal();
+
+            response.components = item.getComponents()
+                    .stream()
+                    .map(ComponentResponse::from)
+                    .toList();
+
+            return response;
+        }
+
+        public Long getProductId() {
+            return productId;
+        }
+
+        public String getProductName() {
+            return productName;
+        }
+
+        public String getImageUrl() {
+            return imageUrl;
+        }
+
+        public BigDecimal getUnitPrice() {
+            return unitPrice;
+        }
+
+        public int getQuantity() {
+            return quantity;
+        }
+
+        public BigDecimal getLineTotal() {
+            return lineTotal;
+        }
+
+        public List<ComponentResponse> getComponents() {
+            return components;
+        }
+    }
+
+    public static class ComponentResponse {
+
+        private Long productId;
+        private String productName;
+        private int quantityPerBundle;
+
+        public ComponentResponse() {
+        }
+
+        public static ComponentResponse from(
+                OrderItemComponent component
+        ) {
+            ComponentResponse response = new ComponentResponse();
+
+            response.productId = component.getProductId();
+            response.productName = component.getProductName();
+            response.quantityPerBundle =
+                    component.getQuantityPerBundle();
+
+            return response;
+        }
+
+        public Long getProductId() {
+            return productId;
+        }
+
+        public String getProductName() {
+            return productName;
+        }
+
+        public int getQuantityPerBundle() {
+            return quantityPerBundle;
+        }
+    }
+}

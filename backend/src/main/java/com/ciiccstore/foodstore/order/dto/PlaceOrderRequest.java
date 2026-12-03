@@ -1,3 +1,4 @@
+
 package com.ciiccstore.foodstore.order.dto;
 
 import com.ciiccstore.foodstore.order.OrderType;
@@ -16,8 +17,8 @@ public class PlaceOrderRequest {
     @NotBlank
     @Size(max = 100)
     private String customerName;
-    
-    @Size(max = 30)
+
+    @Size(max = 20)
     private String contactNumber;
 
     @NotNull

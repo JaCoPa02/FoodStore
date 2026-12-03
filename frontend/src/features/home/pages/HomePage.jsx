@@ -1,8 +1,12 @@
+import { useRef } from "react";
+
 import {
+  Alert,
   Box,
   Button,
   Chip,
-  Container,
+  CircularProgress,
+  IconButton,
   Paper,
   Stack,
   Typography,
@@ -12,6 +16,7 @@ import {
 import { Link as RouterLink } from "react-router";
 
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -22,65 +27,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-// FOOD CATEGORIES
-const categories = [
-  {
-    name: "Burgers",
-    description: "Juicy and freshly made",
-    emoji: "🍔",
-    color: "#FFF0DF",
-    darkColor: "#29231D",
-  },
-  {
-    name: "Pizza",
-    description: "Cheesy favorites",
-    emoji: "🍕",
-    color: "#FFE8E4",
-    darkColor: "#2A2024",
-  },
-  {
-    name: "Rice Meals",
-    description: "Your everyday comfort",
-    emoji: "🍛",
-    color: "#FFF3CC",
-    darkColor: "#29271D",
-  },
-  {
-    name: "Drinks",
-    description: "Cool and refreshing",
-    emoji: "🥤",
-    color: "#E5F3FF",
-    darkColor: "#1D2935",
-  },
-];
-
-// POPULAR PRODUCTS
-const popularItems = [
-  {
-    name: "Classic Burger",
-    description: "Beef patty, fresh lettuce, and our signature sauce.",
-    price: "₱149",
-    emoji: "🍔",
-    color: "#FFF0DF",
-    darkColor: "#29231D",
-  },
-  {
-    name: "Cheesy Pizza",
-    description: "A delicious combination of cheese and tomato.",
-    price: "₱249",
-    emoji: "🍕",
-    color: "#FFE8E4",
-    darkColor: "#2A2024",
-  },
-  {
-    name: "Chicken Rice Meal",
-    description: "Crispy chicken served with flavorful rice.",
-    price: "₱129",
-    emoji: "🍗",
-    color: "#FFF3CC",
-    darkColor: "#29271D",
-  },
-];
+import useProducts from "../../products/hooks/useProducts";
 
 // ORDERING OPTIONS
 const orderingOptions = [
@@ -121,6 +68,14 @@ const orderingSteps = [
     description: "Pay online to enter the main queue, or pay at the cashier.",
     icon: Clock3,
   },
+];
+
+// CATEGORY COLORS
+const categoryColors = [
+  { light: "#FFF0DF", dark: "#29231D" },
+  { light: "#FFE8E4", dark: "#2A2024" },
+  { light: "#FFF3CC", dark: "#29271D" },
+  { light: "#E5F3FF", dark: "#1D2935" },
 ];
 
 // SECTION HEADING
@@ -211,51 +166,82 @@ function SectionHeading({ eyebrow, title, buttonText = "View all products" }) {
   );
 }
 
+// PRICE FORMATTER
+function formatPrice(value) {
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(Number(value ?? 0));
+}
+
 // HOME PAGE
 export default function HomePage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
+  const { products, categories, loading, error } = useProducts();
+
+  const categoryScrollRef = useRef(null);
+
+  // Only show available products on the homepage.
+  const availableProducts = products.filter(
+    (product) => product.available !== false,
+  );
+
+  // Use the first available product with an image for the hero.
+  const heroProduct =
+    availableProducts.find((product) => product.image || product.imageUrl) ||
+    availableProducts[0];
+
+  // Show up to three available products.
+  const popularItems = availableProducts.slice(0, 3);
+
+  // Scroll category carousel.
+  const scrollCategories = (direction) => {
+    if (!categoryScrollRef.current) return;
+
+    categoryScrollRef.current.scrollBy({
+      left: direction * categoryScrollRef.current.clientWidth * 0.75,
+      behavior: "smooth",
+    });
+  };
+
+  // More than four categories use a horizontal carousel.
+  const useCategoryCarousel = categories.length > 4;
+
   return (
     <Box
       sx={{
         width: "100%",
+        height: "100%",
         flex: 1,
+        minWidth: 0,
         minHeight: 0,
         overflowY: "auto",
         overflowX: "hidden",
         color: "text.primary",
-
-        // Prevent the page from stretching too wide
-        maxWidth: "1440px",
-        mx: "auto",
-
-        // Responsive horizontal spacing
+        boxSizing: "border-box",
         px: {
           xs: 2,
           sm: 3,
           md: 4,
           lg: 5,
-          xl: 6,
+          xl: 30,
         },
-
-        // Responsive vertical spacing
         pt: {
           xs: 2,
           sm: 3,
           md: 4,
           lg: 5,
         },
-
         pb: {
           xs: 2,
           sm: 3,
           md: 4,
           lg: 5,
         },
-
         overscrollBehaviorY: "contain",
-
         scrollbarWidth: "none",
         "&::-webkit-scrollbar": {
           display: "none",
@@ -266,246 +252,219 @@ export default function HomePage() {
       <Box
         sx={{
           backgroundColor: isDark ? "#14243A" : "#E5F0FF",
-
           borderRadius: {
             xs: 1,
             sm: 1.5,
             md: 2,
           },
-
           overflow: "hidden",
-
           mb: {
             xs: 4,
             sm: 5,
             md: 6,
           },
-
           transition: "background-color 250ms ease",
         }}
       >
-        <Container
-          maxWidth={false}
-          disableGutters
+        <Box
           sx={{
-            width: "100%",
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr)",
+              md: "minmax(0, 1.05fr) minmax(0, 0.95fr)",
+            },
+            gap: {
+              xs: 3,
+              sm: 4,
+              md: 5,
+              lg: 6,
+            },
+            py: {
+              xs: 3,
+              sm: 4,
+              md: 5,
+              lg: 6,
+            },
+            px: {
+              xs: 2,
+              sm: 3,
+              md: 4,
+              lg: 5,
+            },
           }}
         >
-          <Box
-            sx={{
-              display: "grid",
-
-              gridTemplateColumns: {
-                xs: "minmax(0, 1fr)",
-                md: "minmax(0, 1.05fr) minmax(0, 0.95fr)",
-              },
-
-              gap: {
-                xs: 3,
-                sm: 4,
-                md: 5,
-                lg: 6,
-              },
-
-              py: {
-                xs: 3,
-                sm: 4,
-                md: 5,
-                lg: 6,
-              },
-
-              px: {
-                xs: 2,
-                sm: 3,
-                md: 4,
-                lg: 5,
-              },
-            }}
-          >
-            {/* HERO TEXT */}
-            <Box sx={{ minWidth: 0 }}>
-              <Chip
-                icon={<UtensilsCrossed size={16} />}
-                label="Freshly made. Made for you."
-                sx={{
-                  mb: {
-                    xs: 2,
-                    sm: 3,
-                  },
-                  backgroundColor: "background.paper",
-                  color: "primary.main",
-                  fontWeight: 700,
-                  borderRadius: 2,
-                  maxWidth: "100%",
-                }}
-              />
-
-              <Typography
-                variant="h1"
-                sx={{
-                  fontSize: {
-                    xs: 34,
-                    sm: 44,
-                    md: 50,
-                    lg: 58,
-                    xl: 64,
-                  },
-
-                  lineHeight: 1.08,
-                  fontWeight: 800,
-                  letterSpacing: {
-                    xs: "-1px",
-                    sm: "-1.3px",
-                    lg: "-2px",
-                  },
-                  color: "text.primary",
-                  mb: {
-                    xs: 2,
-                    sm: 2.5,
-                  },
-                }}
-              >
-                Good food.
-                <br />
-                Great moments.
-              </Typography>
-
-              <Typography
-                sx={{
-                  maxWidth: 500,
-
-                  fontSize: {
-                    xs: 15,
-                    sm: 16,
-                    md: 18,
-                  },
-
-                  lineHeight: 1.8,
-                  color: "text.secondary",
-                  mb: {
-                    xs: 2.5,
-                    sm: 3.5,
-                  },
-                }}
-              >
-                Order your favorites online, enjoy dine-in or takeout, and let
-                us take care of the rest.
-              </Typography>
-
-              <Stack
-                direction={{
-                  xs: "column",
-                  sm: "row",
-                }}
-                spacing={1.5}
-                sx={{
-                  alignItems: {
-                    xs: "stretch",
-                    sm: "center",
-                  },
-                }}
-              >
-                <Button
-                  component={RouterLink}
-                  to="/products"
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  endIcon={<ArrowRight size={18} />}
-                  sx={{
-                    px: {
-                      xs: 2.5,
-                      sm: 3,
-                    },
-                    py: 1.5,
-                    borderRadius: 3,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Explore Our Menu
-                </Button>
-
-                <Button
-                  component={RouterLink}
-                  to="/products"
-                  variant="outlined"
-                  color="secondary"
-                  size="large"
-                  sx={{
-                    px: {
-                      xs: 2.5,
-                      sm: 3,
-                    },
-                    py: 1.5,
-                    borderRadius: 3,
-                    whiteSpace: "nowrap",
-                    borderWidth: 1.5,
-
-                    "&:hover": {
-                      borderWidth: 1.5,
-                    },
-                  }}
-                >
-                  Order Now
-                </Button>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1.5}
-                sx={{
-                  alignItems: "center",
-                  mt: {
-                    xs: 2.5,
-                    sm: 3.5,
-                  },
-                  flexWrap: "wrap",
-                }}
-              >
-                <Typography
-                  sx={{
-                    color: "#F59E0B",
-                    fontSize: 18,
-                    letterSpacing: 2,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  ★★★★★
-                </Typography>
-
-                <Typography variant="body2" color="text.secondary">
-                  Good food, happy customers
-                </Typography>
-              </Stack>
-            </Box>
-
-            {/* HERO IMAGE */}
-            <Box
+          {/* HERO TEXT */}
+          <Box sx={{ minWidth: 0 }}>
+            <Chip
+              icon={<UtensilsCrossed size={16} />}
+              label="Freshly made. Made for you."
               sx={{
-                position: "relative",
-                minWidth: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                mb: {
+                  xs: 2,
+                  sm: 3,
+                },
+                backgroundColor: "background.paper",
+                color: "primary.main",
+                fontWeight: 700,
+                borderRadius: 2,
+                maxWidth: "100%",
+              }}
+            />
 
-                px: {
-                  xs: 0,
-                  md: 1,
+            <Typography
+              variant="h1"
+              sx={{
+                fontSize: {
+                  xs: 34,
+                  sm: 44,
+                  md: 50,
+                  lg: 58,
+                  xl: 64,
+                },
+                lineHeight: 1.08,
+                fontWeight: 800,
+                letterSpacing: {
+                  xs: "-1px",
+                  sm: "-1.3px",
+                  lg: "-2px",
+                },
+                color: "text.primary",
+                mb: {
+                  xs: 2,
+                  sm: 2.5,
                 },
               }}
             >
-              <Box
-                component="img"
-                src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1000&q=85"
-                alt="Freshly prepared burgers"
-                sx={{
-                  display: "block",
-                  width: "100%",
-                  maxWidth: {
-                    xs: "100%",
-                    sm: 520,
-                  },
+              Good food.
+              <br />
+              Great moments.
+            </Typography>
 
+            <Typography
+              sx={{
+                maxWidth: 500,
+                fontSize: {
+                  xs: 15,
+                  sm: 16,
+                  md: 18,
+                },
+                lineHeight: 1.8,
+                color: "text.secondary",
+                mb: {
+                  xs: 2.5,
+                  sm: 3.5,
+                },
+              }}
+            >
+              Order your favorites online, enjoy dine-in or takeout, and let us
+              take care of the rest.
+            </Typography>
+
+            <Stack
+              direction={{
+                xs: "column",
+                sm: "row",
+              }}
+              spacing={1.5}
+              sx={{
+                alignItems: {
+                  xs: "stretch",
+                  sm: "center",
+                },
+              }}
+            >
+              <Button
+                component={RouterLink}
+                to="/products"
+                variant="contained"
+                color="primary"
+                size="large"
+                endIcon={<ArrowRight size={18} />}
+                sx={{
+                  px: {
+                    xs: 2.5,
+                    sm: 3,
+                  },
+                  py: 1.5,
+                  borderRadius: 3,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Explore Our Menu
+              </Button>
+
+              <Button
+                component={RouterLink}
+                to="/products"
+                variant="outlined"
+                color="secondary"
+                size="large"
+                sx={{
+                  px: {
+                    xs: 2.5,
+                    sm: 3,
+                  },
+                  py: 1.5,
+                  borderRadius: 3,
+                  whiteSpace: "nowrap",
+                  borderWidth: 1.5,
+
+                  "&:hover": {
+                    borderWidth: 1.5,
+                  },
+                }}
+              >
+                Order Now
+              </Button>
+            </Stack>
+
+            <Stack
+              direction="row"
+              spacing={1.5}
+              sx={{
+                alignItems: "center",
+                mt: {
+                  xs: 2.5,
+                  sm: 3.5,
+                },
+                flexWrap: "wrap",
+              }}
+            >
+              <Typography
+                sx={{
+                  color: "#F59E0B",
+                  fontSize: 18,
+                  letterSpacing: 2,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ★★★★★
+              </Typography>
+
+              <Typography variant="body2" color="text.secondary">
+                Good food, happy customers
+              </Typography>
+            </Stack>
+          </Box>
+
+          {/* HERO PRODUCT IMAGE */}
+          <Box
+            sx={{
+              position: "relative",
+              minWidth: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              px: {
+                xs: 0,
+                md: 1,
+              },
+            }}
+          >
+            {loading ? (
+              <Box
+                sx={{
+                  width: "100%",
                   height: {
                     xs: 210,
                     sm: 280,
@@ -513,7 +472,37 @@ export default function HomePage() {
                     lg: 350,
                     xl: 390,
                   },
-
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: {
+                    xs: 2.5,
+                    sm: 4,
+                    md: 5,
+                  },
+                  backgroundColor: "action.hover",
+                }}
+              >
+                <CircularProgress />
+              </Box>
+            ) : heroProduct?.image || heroProduct?.imageUrl ? (
+              <Box
+                component="img"
+                src={heroProduct.image || heroProduct.imageUrl}
+                alt={heroProduct.name || "Featured food"}
+                sx={{
+                  display: "block",
+                  width: "100%",
+                  maxWidth: {
+                    xs: "100%",
+                    sm: 520,
+                  },
+                  height: {
+                    xs: 210,
+                    sm: 280,
+                    md: 300,
+                    lg: 350,
+                    xl: 390,
+                  },
                   objectFit: "cover",
                   borderRadius: {
                     xs: 2.5,
@@ -523,38 +512,63 @@ export default function HomePage() {
                   boxShadow: "0 20px 50px rgba(30, 64, 120, 0.18)",
                 }}
               />
+            ) : (
+              <Box
+                sx={{
+                  width: "100%",
+                  height: {
+                    xs: 210,
+                    sm: 280,
+                    md: 300,
+                    lg: 350,
+                    xl: 390,
+                  },
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: {
+                    xs: 2.5,
+                    sm: 4,
+                    md: 5,
+                  },
+                  backgroundColor: "action.hover",
+                  color: "text.secondary",
+                }}
+              >
+                <Stack spacing={1} sx={{ alignItems: "center" }}>
+                  <UtensilsCrossed size={42} />
+                  <Typography variant="body2">
+                    Explore our delicious menu
+                  </Typography>
+                </Stack>
+              </Box>
+            )}
 
-              {/* IMAGE FLOATING CARD */}
+            {/* IMAGE FLOATING CARD */}
+            {!loading && heroProduct && (
               <Paper
                 elevation={0}
                 sx={{
                   position: "absolute",
-
                   left: {
                     xs: 8,
                     sm: 12,
                     md: -18,
                   },
-
                   bottom: {
                     xs: 8,
                     sm: 12,
                     md: 20,
                   },
-
                   p: {
                     xs: 1.25,
                     sm: 1.5,
                   },
                   borderRadius: 3,
-
                   display: "flex",
                   alignItems: "center",
                   gap: 1.5,
-
                   backgroundColor: "background.paper",
                   color: "text.primary",
-
                   maxWidth: "calc(100% - 16px)",
                 }}
               >
@@ -570,9 +584,7 @@ export default function HomePage() {
                     },
                     flexShrink: 0,
                     borderRadius: 2.5,
-
                     backgroundColor: isDark ? "#183326" : "#E8F5E9",
-
                     display: "grid",
                     placeItems: "center",
                     color: "secondary.main",
@@ -582,8 +594,8 @@ export default function HomePage() {
                 </Box>
 
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography fontWeight={700} fontSize={14}>
-                    Freshly prepared
+                  <Typography fontWeight={700} fontSize={14} noWrap>
+                    {heroProduct.name}
                   </Typography>
 
                   <Typography
@@ -591,14 +603,21 @@ export default function HomePage() {
                     color="text.secondary"
                     fontSize={13}
                   >
-                    Made when you order
+                    Freshly prepared
                   </Typography>
                 </Box>
               </Paper>
-            </Box>
+            )}
           </Box>
-        </Container>
+        </Box>
       </Box>
+
+      {/* API ERROR */}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
 
       {/* ORDERING OPTIONS */}
       <Box
@@ -613,13 +632,10 @@ export default function HomePage() {
         <Box
           sx={{
             display: "grid",
-
             gridTemplateColumns: {
               xs: "repeat(2, minmax(0, 1fr))",
               md: "repeat(3, minmax(0, 1fr))",
-              lg: "repeat(3, minmax(0, 1fr))",
             },
-
             gap: {
               xs: 1.25,
               sm: 2,
@@ -640,17 +656,14 @@ export default function HomePage() {
                     sm: 2,
                     md: 2.5,
                   },
-
                   minHeight: {
                     xs: 145,
                     sm: 160,
                     md: 175,
                   },
-
                   border: 1,
                   borderColor: "divider",
                   borderRadius: 1,
-
                   display: "flex",
                   flexDirection: {
                     xs: "column",
@@ -664,11 +677,9 @@ export default function HomePage() {
                     xs: 1.5,
                     sm: 2,
                   },
-
                   backgroundColor: "background.paper",
                   color: "text.primary",
                   minWidth: 0,
-
                   transition: "background-color 250ms ease",
                 }}
               >
@@ -684,11 +695,8 @@ export default function HomePage() {
                     },
                     flexShrink: 0,
                     borderRadius: 3,
-
                     backgroundColor: isDark ? "#172C45" : "#EAF3FF",
-
                     color: "primary.main",
-
                     display: "grid",
                     placeItems: "center",
                   }}
@@ -741,110 +749,433 @@ export default function HomePage() {
           },
         }}
       >
-        <SectionHeading
-          eyebrow="WHAT ARE YOU CRAVING?"
-          title="Explore our menu"
-        />
-
         <Box
           sx={{
-            display: "grid",
-
-            gridTemplateColumns: {
-              xs: "repeat(2, minmax(0, 1fr))",
-              sm: "repeat(2, minmax(0, 1fr))",
-              md: "repeat(4, minmax(0, 1fr))",
+            display: "flex",
+            flexDirection: {
+              xs: "column",
+              sm: "row",
             },
-
-            gap: {
-              xs: 1.5,
-              sm: 2,
-              md: 2.5,
+            alignItems: {
+              xs: "flex-start",
+              sm: "center",
+            },
+            justifyContent: "space-between",
+            gap: 2,
+            mb: {
+              xs: 2.5,
+              sm: 3,
             },
           }}
         >
-          {categories.map((category) => (
-            <Paper
-              key={category.name}
-              component={RouterLink}
-              to="/products"
-              elevation={0}
+          <Box>
+            <Typography
+              variant="overline"
               sx={{
-                p: {
-                  xs: 1.75,
-                  sm: 2,
-                  md: 2.5,
+                color: "primary.main",
+                fontWeight: 800,
+                letterSpacing: 1.2,
+              }}
+            >
+              WHAT ARE YOU CRAVING?
+            </Typography>
+
+            <Typography
+              variant="h3"
+              sx={{
+                mt: 0.5,
+                fontSize: {
+                  xs: 28,
+                  sm: 32,
+                  md: 36,
+                  lg: 40,
                 },
-
-                minHeight: {
-                  xs: 155,
-                  sm: 170,
-                  md: 190,
+                fontWeight: 800,
+                letterSpacing: {
+                  xs: "-1px",
+                  md: "-1.5px",
                 },
+                lineHeight: 1.15,
+              }}
+            >
+              Explore our menu
+            </Typography>
+          </Box>
 
-                borderRadius: 2,
+          <Button
+            component={RouterLink}
+            to="/products"
+            variant="outlined"
+            color="primary"
+            endIcon={<ArrowUpRight size={18} />}
+            sx={{
+              flexShrink: 0,
+              borderRadius: 3,
+              px: {
+                xs: 2,
+                sm: 2.5,
+              },
+              py: 1.2,
+              minHeight: 44,
+              borderWidth: 1.5,
+              whiteSpace: "nowrap",
+            }}
+          >
+            View all products
+          </Button>
+        </Box>
 
-                backgroundColor: isDark ? category.darkColor : category.color,
-
-                textDecoration: "none",
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress />
+          </Box>
+        ) : categories.length === 0 ? (
+          <Typography color="text.secondary">
+            No categories available yet.
+          </Typography>
+        ) : useCategoryCarousel ? (
+          <Box
+            sx={{
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+            }}
+          >
+            {/* LEFT ARROW */}
+            <IconButton
+              aria-label="Scroll categories left"
+              onClick={() => scrollCategories(-1)}
+              sx={{
+                flexShrink: 0,
+                width: 40,
+                height: 40,
+                border: 1,
+                borderColor: "divider",
+                backgroundColor: "background.paper",
                 color: "text.primary",
-
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "space-between",
-
-                transition: "transform 180ms ease, background-color 250ms ease",
-
                 "&:hover": {
-                  transform: "translateY(-4px)",
+                  backgroundColor: "action.hover",
                 },
               }}
             >
-              <Typography
-                sx={{
-                  fontSize: {
-                    xs: 38,
-                    sm: 44,
-                    md: 50,
-                  },
-                  lineHeight: 1,
-                }}
-              >
-                {category.emoji}
-              </Typography>
+              <ArrowLeft size={20} />
+            </IconButton>
 
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  variant="h6"
-                  fontWeight={800}
+            {/* CATEGORY CAROUSEL */}
+            <Box
+              ref={categoryScrollRef}
+              sx={{
+                display: "flex",
+                flex: 1,
+                minWidth: 0,
+                gap: {
+                  xs: 1.5,
+                  sm: 2,
+                  md: 2.5,
+                },
+                overflowX: "auto",
+                scrollBehavior: "smooth",
+                scrollSnapType: "x mandatory",
+                scrollbarWidth: "none",
+                "&::-webkit-scrollbar": {
+                  display: "none",
+                },
+              }}
+            >
+              {categories.map((category, index) => {
+                const colors = categoryColors[index % categoryColors.length];
+
+                return (
+                  <Paper
+                    key={category.id ?? category.name}
+                    component={RouterLink}
+                    to="/products"
+                    elevation={0}
+                    sx={{
+                      flex: {
+                        xs: "0 0 78%",
+                        sm: "0 0 42%",
+                        md: "0 0 calc((100% - 2 * 20px) / 3)",
+                        lg: "0 0 calc((100% - 2 * 20px) / 3)",
+                      },
+                      minWidth: 0,
+                      minHeight: {
+                        xs: 155,
+                        sm: 170,
+                        md: 190,
+                      },
+                      p: {
+                        xs: 1.75,
+                        sm: 2,
+                        md: 2.5,
+                      },
+                      borderRadius: 2,
+                      backgroundColor: isDark ? colors.dark : colors.light,
+                      textDecoration: "none",
+                      color: "text.primary",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      scrollSnapAlign: "start",
+                      transition:
+                        "transform 180ms ease, background-color 250ms ease",
+                      "&:hover": {
+                        transform: "translateY(-4px)",
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 46,
+                        height: 46,
+                        borderRadius: 3,
+                        display: "grid",
+                        placeItems: "center",
+                        backgroundColor: isDark
+                          ? "rgba(255,255,255,0.08)"
+                          : "rgba(255,255,255,0.65)",
+                        color: "primary.main",
+                      }}
+                    >
+                      <UtensilsCrossed size={24} />
+                    </Box>
+
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        variant="h6"
+                        fontWeight={800}
+                        sx={{
+                          fontSize: {
+                            xs: 15,
+                            sm: 16,
+                            md: 18,
+                          },
+                        }}
+                      >
+                        {category.name}
+                      </Typography>
+
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          mt: 0.5,
+                          color: "text.secondary",
+                          fontSize: {
+                            xs: 12,
+                            sm: 13,
+                          },
+                        }}
+                      >
+                        Explore our menu
+                      </Typography>
+                    </Box>
+                  </Paper>
+                );
+              })}
+            </Box>
+
+            {/* RIGHT ARROW */}
+            <IconButton
+              aria-label="Scroll categories right"
+              onClick={() => scrollCategories(1)}
+              sx={{
+                flexShrink: 0,
+                width: 40,
+                height: 40,
+                border: 1,
+                borderColor: "divider",
+                backgroundColor: "background.paper",
+                color: "text.primary",
+                "&:hover": {
+                  backgroundColor: "action.hover",
+                },
+              }}
+            >
+              <ArrowRight size={20} />
+            </IconButton>
+          </Box>
+        ) : (
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "repeat(2, minmax(0, 1fr))",
+                sm:
+                  categories.length === 3
+                    ? "repeat(3, minmax(0, 1fr))"
+                    : "repeat(4, minmax(0, 1fr))",
+                md:
+                  categories.length === 3
+                    ? "repeat(3, minmax(0, 1fr))"
+                    : "repeat(4, minmax(0, 1fr))",
+              },
+              gap: {
+                xs: 1.5,
+                sm: 2,
+                md: 2.5,
+              },
+            }}
+          >
+            {categories.map((category, index) => {
+              const colors = categoryColors[index % categoryColors.length];
+
+              return (
+                <Paper
+                  key={category.id ?? category.name}
+                  component={RouterLink}
+                  to="/products"
+                  elevation={0}
                   sx={{
-                    fontSize: {
-                      xs: 15,
-                      sm: 16,
-                      md: 18,
+                    position: "relative",
+                    overflow: "hidden",
+                    p: {
+                      xs: 1.75,
+                      sm: 2,
+                      md: 2.5,
+                    },
+                    minHeight: {
+                      xs: 155,
+                      sm: 170,
+                      md: 190,
+                    },
+                    borderRadius: 1,
+                    background: (theme) =>
+                      `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
+                    textDecoration: "none",
+                    color: "background.paper",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    isolation: "isolate",
+                    transition: "transform 180ms ease, box-shadow 180ms ease",
+
+                    "&::before": {
+                      content: '""',
+                      position: "absolute",
+                      width: 150,
+                      height: 150,
+                      borderRadius: "50%",
+                      right: -55,
+                      top: -65,
+                      backgroundColor: "rgba(255,255,255,0.10)",
+                      zIndex: -1,
+                    },
+
+                    "&::after": {
+                      content: '""',
+                      position: "absolute",
+                      width: 100,
+                      height: 100,
+                      borderRadius: "50%",
+                      right: 25,
+                      bottom: -65,
+                      backgroundColor: "rgba(255,255,255,0.07)",
+                      zIndex: -1,
+                    },
+
+                    "&:hover": {
+                      transform: "translateY(-5px)",
+                      boxShadow: "0 12px 25px rgba(0,0,0,0.15)",
+
+                      "& .category-icon": {
+                        transform: "rotate(-8deg) scale(1.08)",
+                      },
+
+                      "& .category-arrow": {
+                        transform: "translateX(4px)",
+                      },
                     },
                   }}
                 >
-                  {category.name}
-                </Typography>
+                  {/* CATEGORY ICON */}
+                  <Box
+                    className="category-icon"
+                    sx={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 3,
+                      display: "grid",
+                      placeItems: "center",
+                      backgroundColor: "rgba(255,255,255,0.95)",
+                      color: "primary.main",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+                      transition: "transform 180ms ease",
+                    }}
+                  >
+                    <UtensilsCrossed size={24} />
+                  </Box>
 
-                <Typography
-                  variant="body2"
-                  sx={{
-                    mt: 0.5,
-                    color: "text.secondary",
-                    fontSize: {
-                      xs: 12,
-                      sm: 13,
-                    },
-                  }}
-                >
-                  {category.description}
-                </Typography>
-              </Box>
-            </Paper>
-          ))}
-        </Box>
+                  {/* CATEGORY DETAILS */}
+                  <Box
+                    sx={{
+                      position: "relative",
+                      zIndex: 1,
+                      minWidth: 0,
+                      pr: 4,
+                    }}
+                  >
+                    <Typography
+                      variant="h6"
+                      fontWeight={800}
+                      sx={{
+                        fontSize: {
+                          xs: 15,
+                          sm: 16,
+                          md: 18,
+                        },
+                        lineHeight: 1.3,
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {category.name}
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        mt: 0.5,
+                        color: "rgba(255,255,255,0.75)",
+                        fontSize: {
+                          xs: 12,
+                          sm: 13,
+                        },
+                      }}
+                    >
+                      Explore our menu
+                    </Typography>
+                  </Box>
+
+                  {/* ARROW */}
+                  <Box
+                    className="category-arrow"
+                    sx={{
+                      position: "absolute",
+                      right: {
+                        xs: 12,
+                        sm: 16,
+                      },
+                      bottom: {
+                        xs: 12,
+                        sm: 16,
+                      },
+                      width: 30,
+                      height: 30,
+                      borderRadius: "50%",
+                      display: "grid",
+                      placeItems: "center",
+                      backgroundColor: "rgba(255,255,255,0.18)",
+                      color: "#FFFFFF",
+                      transition: "transform 180ms ease",
+                    }}
+                  >
+                    <ArrowRight size={17} />
+                  </Box>
+                </Paper>
+              );
+            })}
+          </Box>
+        )}
       </Box>
 
       {/* POPULAR PRODUCTS */}
@@ -863,180 +1194,186 @@ export default function HomePage() {
           buttonText="See full menu"
         />
 
-        <Box
-          sx={{
-            display: "grid",
-
-            gridTemplateColumns: {
-              xs: "minmax(0, 1fr)",
-              sm: "repeat(2, minmax(0, 1fr))",
-              lg: "repeat(3, minmax(0, 1fr))",
-            },
-
-            gap: {
-              xs: 2,
-              sm: 2.5,
-              lg: 3,
-            },
-
-            alignItems: "stretch",
-          }}
-        >
-          {popularItems.map((item) => (
-            <Paper
-              key={item.name}
-              elevation={0}
-              sx={{
-                overflow: "hidden",
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-
-                display: "flex",
-                flexDirection: "column",
-                height: "100%",
-                minWidth: 0,
-
-                backgroundColor: "background.paper",
-                color: "text.primary",
-
-                transition: "background-color 250ms ease",
-              }}
-            >
-              {/* PRODUCT IMAGE AREA */}
-              <Box
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 5 }}>
+            <CircularProgress />
+          </Box>
+        ) : popularItems.length === 0 ? (
+          <Typography color="text.secondary">
+            No available products to display yet.
+          </Typography>
+        ) : (
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                sm: "repeat(2, minmax(0, 1fr))",
+                lg: "repeat(3, minmax(0, 1fr))",
+              },
+              gap: {
+                xs: 2,
+                sm: 2.5,
+                lg: 3,
+              },
+              alignItems: "stretch",
+            }}
+          >
+            {popularItems.map((item) => (
+              <Paper
+                key={item.id}
+                elevation={0}
                 sx={{
-                  height: {
-                    xs: 160,
-                    sm: 180,
-                    md: 190,
-                    lg: 210,
-                  },
-
-                  flexShrink: 0,
-
-                  backgroundColor: isDark ? item.darkColor : item.color,
-
-                  display: "grid",
-                  placeItems: "center",
-
+                  overflow: "hidden",
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  height: "100%",
+                  minWidth: 0,
+                  backgroundColor: "background.paper",
+                  color: "text.primary",
                   transition: "background-color 250ms ease",
                 }}
               >
-                <Typography
-                  sx={{
-                    fontSize: {
-                      xs: 76,
-                      sm: 82,
-                      md: 88,
-                    },
-                    lineHeight: 1,
-                  }}
-                >
-                  {item.emoji}
-                </Typography>
-              </Box>
-
-              {/* PRODUCT DETAILS */}
-              <Box
-                sx={{
-                  p: {
-                    xs: 2,
-                    sm: 2.5,
-                    md: 3,
-                  },
-
-                  display: "flex",
-                  flexDirection: "column",
-                  flexGrow: 1,
-                  minWidth: 0,
-                }}
-              >
-                <Typography
-                  variant="h6"
-                  fontWeight={800}
-                  sx={{
-                    fontSize: {
-                      xs: 17,
-                      sm: 18,
-                    },
-                  }}
-                >
-                  {item.name}
-                </Typography>
-
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{
-                    mt: 1,
-                    mb: 2.5,
-                    lineHeight: 1.7,
-                    minHeight: {
-                      xs: "auto",
-                      sm: 48,
-                    },
-                  }}
-                >
-                  {item.description}
-                </Typography>
-
-                {/* PRICE AND BUTTON */}
+                {/* PRODUCT IMAGE */}
                 <Box
                   sx={{
+                    height: {
+                      xs: 125,
+                      sm: 145,
+                      md: 155,
+                      lg: 165,
+                    },
+                    flexShrink: 0,
+                    backgroundColor: "action.hover",
+                    display: "grid",
+                    placeItems: "center",
+                    overflow: "hidden",
+                  }}
+                >
+                  {item.image || item.imageUrl ? (
+                    <Box
+                      component="img"
+                      src={item.image || item.imageUrl}
+                      alt={item.name}
+                      loading="lazy"
+                      sx={{
+                        width: "60%",
+                        height: "60%",
+                        objectFit: "contain",
+                        display: "block",
+                      }}
+                    />
+                  ) : (
+                    <UtensilsCrossed
+                      size={32}
+                      color={theme.palette.text.secondary}
+                    />
+                  )}
+                </Box>
+
+                {/* PRODUCT DETAILS */}
+                <Box
+                  sx={{
+                    p: {
+                      xs: 2,
+                      sm: 2.5,
+                      md: 3,
+                    },
                     display: "flex",
-                    alignItems: {
-                      xs: "flex-start",
-                      sm: "center",
-                    },
-                    flexDirection: {
-                      xs: "column",
-                      sm: "row",
-                    },
-                    justifyContent: "space-between",
-                    width: "100%",
-                    gap: 1.5,
-                    mt: "auto",
+                    flexDirection: "column",
+                    flexGrow: 1,
+                    minWidth: 0,
                   }}
                 >
                   <Typography
                     variant="h6"
-                    color="primary"
                     fontWeight={800}
                     sx={{
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.price}
-                  </Typography>
-
-                  <Button
-                    component={RouterLink}
-                    to="/products"
-                    variant="contained"
-                    color="primary"
-                    size="small"
-                    endIcon={<ArrowRight size={16} />}
-                    sx={{
-                      borderRadius: 2.5,
-                      px: 2,
-                      py: 1,
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                      width: {
-                        xs: "100%",
-                        sm: "auto",
+                      fontSize: {
+                        xs: 17,
+                        sm: 18,
                       },
                     }}
                   >
-                    Add to order
-                  </Button>
+                    {item.name}
+                  </Typography>
+
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      mt: 1,
+                      mb: 2.5,
+                      lineHeight: 1.7,
+                      minHeight: {
+                        xs: "auto",
+                        sm: 48,
+                      },
+                    }}
+                  >
+                    {item.description || "Freshly prepared and ready to enjoy."}
+                  </Typography>
+
+                  {/* PRICE AND BUTTON */}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: {
+                        xs: "flex-start",
+                        sm: "center",
+                      },
+                      flexDirection: {
+                        xs: "column",
+                        sm: "row",
+                      },
+                      justifyContent: "space-between",
+                      width: "100%",
+                      gap: 1.5,
+                      mt: "auto",
+                    }}
+                  >
+                    <Typography
+                      variant="h6"
+                      color="primary"
+                      fontWeight={800}
+                      sx={{
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {formatPrice(item.price)}
+                    </Typography>
+
+                    <Button
+                      component={RouterLink}
+                      to="/products"
+                      variant="contained"
+                      color="primary"
+                      size="small"
+                      endIcon={<ArrowRight size={16} />}
+                      sx={{
+                        borderRadius: 2.5,
+                        px: 2,
+                        py: 1,
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                        width: {
+                          xs: "100%",
+                          sm: "auto",
+                        },
+                      }}
+                    >
+                      Add to order
+                    </Button>
+                  </Box>
                 </Box>
-              </Box>
-            </Paper>
-          ))}
-        </Box>
+              </Paper>
+            ))}
+          </Box>
+        )}
       </Box>
 
       {/* HOW IT WORKS */}
@@ -1082,7 +1419,6 @@ export default function HomePage() {
                 sm: 34,
                 md: 40,
               },
-
               letterSpacing: {
                 xs: "-1px",
                 md: "-1.5px",
@@ -1112,12 +1448,10 @@ export default function HomePage() {
         <Box
           sx={{
             display: "grid",
-
             gridTemplateColumns: {
               xs: "minmax(0, 1fr)",
               md: "repeat(3, minmax(0, 1fr))",
             },
-
             gap: {
               xs: 2,
               sm: 2.5,
@@ -1141,7 +1475,6 @@ export default function HomePage() {
                   borderColor: "divider",
                   backgroundColor: "background.paper",
                   color: "text.primary",
-
                   transition: "background-color 250ms ease",
                 }}
               >
@@ -1186,29 +1519,23 @@ export default function HomePage() {
             xs: 3,
             md: 5,
           },
-
           p: {
             xs: 2.5,
             sm: 3.5,
             md: 5,
           },
-
           borderRadius: 2,
           backgroundColor: "#173B70",
           color: "#FFFFFF",
-
           display: "flex",
-
           flexDirection: {
             xs: "column",
             lg: "row",
           },
-
           alignItems: {
             xs: "flex-start",
             lg: "center",
           },
-
           justifyContent: "space-between",
           gap: {
             xs: 2.5,
@@ -1241,7 +1568,6 @@ export default function HomePage() {
                 sm: 34,
                 md: 42,
               },
-
               letterSpacing: "-1px",
               mb: 1.5,
             }}

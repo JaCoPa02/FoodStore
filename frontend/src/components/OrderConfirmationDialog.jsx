@@ -616,14 +616,15 @@ export default function OrderConfirmationDialog({
           placeholder="Enter 6-digit code"
           size="small"
           fullWidth
-          inputProps={{
-            maxLength: 6,
-            inputMode: "numeric",
-          }}
+          
           sx={{
             "& .MuiOutlinedInput-root": {
               borderRadius: 1,
             },
+            inputProps: {
+            maxLength: 6,
+            inputMode: "numeric",
+          }
           }}
         />
       </Box>

@@ -1,15 +1,20 @@
+
 package com.ciiccstore.foodstore.order;
 
 import com.ciiccstore.foodstore.order.dto.OrderResponse;
+import com.ciiccstore.foodstore.order.dto.OrderTrackingResponse;
+
 import com.ciiccstore.foodstore.order.dto.PlaceOrderRequest;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -28,13 +33,35 @@ public class OrderController {
             @Valid @RequestBody PlaceOrderRequest request
     ) {
 
-        Order order = orderService.placeOrder(request);
-
-        OrderResponse response = OrderResponse.from(order);
+        OrderResponse response = orderService.placeOrder(request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    // Retrieve all orders belonging to one guest.
+    @GetMapping("/guest/{guestId}")
+    public ResponseEntity<List<OrderTrackingResponse>> getGuestOrders(
+            @PathVariable String guestId
+    ) {
+
+        List<OrderTrackingResponse> response =
+                orderService.getGuestOrders(guestId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Track one order using its order code.
+    @GetMapping("/{orderCode}")
+    public ResponseEntity<OrderTrackingResponse> trackOrder(
+            @PathVariable String orderCode
+    ) {
+
+        OrderTrackingResponse response =
+                orderService.getOrderForTracking(orderCode);
+
+        return ResponseEntity.ok(response);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -94,6 +94,7 @@ export default function ProductsPage() {
     increaseQuantity,
     decreaseQuantity,
     removeFromCart,
+    clearCart,
   } = useGuestCart();
 
   // ------------------------------------
@@ -125,6 +126,27 @@ export default function ProductsPage() {
 
   const handleCloseCheckout = () => {
     setCheckoutOpen(false);
+  };
+
+  // ------------------------------------
+  // Place order and clear cart
+  // ------------------------------------
+
+  const handlePlaceOrder = async (orderDetails) => {
+    // First, place the order successfully.
+    const result = await placeOrder(orderDetails, cart);
+
+    // Clear the cart only after successful order placement.
+    try {
+      await clearCart();
+    } catch (err) {
+      console.error(
+        "Order placed successfully, but failed to clear the cart:",
+        err,
+      );
+    }
+
+    return result;
   };
 
   // ------------------------------------
@@ -424,7 +446,7 @@ export default function ProductsPage() {
         increaseQuantity={increaseQuantity}
         decreaseQuantity={decreaseQuantity}
         removeFromCart={removeFromCart}
-        onPlaceOrder={(orderDetails) => placeOrder(orderDetails, cart)}
+        onPlaceOrder={handlePlaceOrder}
       />
     </Box>
   );

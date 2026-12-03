@@ -120,7 +120,7 @@ export default function ProductFilters({
   sortBy = "popular",
   onSortChange = () => {},
 }) {
-  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(true);
 
   // ------------------------------------
   // Safe price values
@@ -247,7 +247,7 @@ export default function ProductFilters({
     onOnlyAvailableChange(false);
     onSortChange("popular");
 
-    setShowAllCategories(false);
+    setShowAllCategories(true);
   };
 
   // ------------------------------------
@@ -527,7 +527,7 @@ export default function ProductFilters({
         <Divider />
 
         {/* Price range - closed by default */}
-        <FilterSection title="Price range">
+        <FilterSection title="Price range" defaultOpen>
           <Box
             sx={{
               display: "flex",
@@ -613,7 +613,7 @@ export default function ProductFilters({
         <Divider />
 
         {/* Customer rating - closed by default */}
-        <FilterSection title="Customer rating">
+        <FilterSection title="Customer rating" defaultOpen>
           <RadioGroup
             value={String(safeMinRating)}
             onChange={(event) => onMinRatingChange(Number(event.target.value))}
@@ -699,7 +699,7 @@ export default function ProductFilters({
         <Divider />
 
         {/* Availability - closed by default */}
-        <FilterSection title="Availability">
+        <FilterSection title="Availability" defaultOpen>
           <FormControlLabel
             control={
               <Checkbox
@@ -736,7 +736,7 @@ export default function ProductFilters({
         <Divider />
 
         {/* Sort by - closed by default, options always visible when opened */}
-        <FilterSection title="Sort by">
+        <FilterSection title="Sort by" defaultOpen>
           <Box
             sx={{
               display: "flex",

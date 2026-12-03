@@ -8,7 +8,6 @@ function getGuestSessionId() {
 
   if (!guestSessionId) {
     guestSessionId = crypto.randomUUID();
-
     localStorage.setItem(GUEST_SESSION_KEY, guestSessionId);
   }
 
@@ -17,12 +16,8 @@ function getGuestSessionId() {
 
 function formatCartItem(item) {
   return {
-    // Product ID for your existing cart UI
     id: item.productId,
-
-    // Cart item ID for backend update/remove requests
     cartItemId: item.id,
-
     name: item.name,
     image: item.imageUrl,
     imageUrl: item.imageUrl,
@@ -175,6 +170,23 @@ export default function useGuestCart() {
     [guestSessionId, applyCartResponse],
   );
 
+  const clearCart = useCallback(async () => {
+    try {
+      setError("");
+
+      // Remove items one at a time to avoid simultaneous
+      // updates to the same backend cart.
+      for (const item of [...cart]) {
+        const data = await cartApi.removeItem(guestSessionId, item.cartItemId);
+
+        applyCartResponse(data);
+      }
+    } catch (err) {
+      setError(err.message || "Unable to clear cart.");
+      throw err;
+    }
+  }, [cart, guestSessionId, applyCartResponse]);
+
   return {
     guestSessionId,
     cart,
@@ -188,5 +200,6 @@ export default function useGuestCart() {
     increaseQuantity,
     decreaseQuantity,
     removeFromCart,
+    clearCart,
   };
 }

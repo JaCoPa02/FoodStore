@@ -1,16 +1,23 @@
+
 package com.ciiccstore.foodstore.order;
 
 import com.ciiccstore.foodstore.order.dto.OrderItemRequest;
+import com.ciiccstore.foodstore.order.dto.OrderResponse;
+import com.ciiccstore.foodstore.order.dto.OrderTrackingResponse;
 import com.ciiccstore.foodstore.order.dto.PlaceOrderRequest;
+
 import com.ciiccstore.foodstore.product.BundleItem;
 import com.ciiccstore.foodstore.product.Product;
 import com.ciiccstore.foodstore.product.ProductRepository;
 import com.ciiccstore.foodstore.product.ProductType;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -28,7 +35,7 @@ public class OrderService {
     }
 
     @Transactional
-    public Order placeOrder(PlaceOrderRequest request) {
+    public OrderResponse placeOrder(PlaceOrderRequest request) {
 
         validateOrderDetails(request);
 
@@ -37,6 +44,7 @@ public class OrderService {
         order.setOrderCode(generateOrderCode());
         order.setGuestId(request.getGuestId());
         order.setCustomerName(request.getCustomerName().trim());
+
         String contactNumber = request.getContactNumber();
 
         if (contactNumber == null || contactNumber.isBlank()) {
@@ -44,6 +52,7 @@ public class OrderService {
         } else {
             order.setContactNumber(contactNumber.trim());
         }
+
         order.setOrderType(request.getOrderType());
         order.setPaymentMethod(request.getPaymentMethod());
 
@@ -97,7 +106,7 @@ public class OrderService {
             orderItem.setQuantity(quantity);
             orderItem.setLineTotal(lineTotal);
 
-            // Save the bundle contents as a snapshot.
+            // Save bundle contents as a historical snapshot.
             if (product.getType() == ProductType.BUNDLE) {
 
                 if (product.getBundleItems() == null
@@ -151,7 +160,53 @@ public class OrderService {
         order.setSubtotal(subtotal);
         order.setTotal(subtotal);
 
-        return orderRepository.save(order);
+        // Save the order and its related items.
+        Order savedOrder = orderRepository.save(order);
+
+        // Map the response before the transaction ends.
+        return OrderResponse.from(savedOrder);
+    }
+
+    // Retrieve all orders belonging to a guest.
+    @Transactional(readOnly = true)
+    public List<OrderTrackingResponse> getGuestOrders(String guestId) {
+
+        if (guestId == null || guestId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Guest ID is required."
+            );
+        }
+
+        List<Order> orders =
+                orderRepository.findAllByGuestIdOrderByCreatedAtDesc(
+                        guestId.trim()
+                );
+
+        return orders.stream()
+                .map(OrderTrackingResponse::from)
+                .toList();
+    }
+
+    // Retrieve one order using its order code.
+    @Transactional(readOnly = true)
+    public OrderTrackingResponse getOrderForTracking(String orderCode) {
+
+        if (orderCode == null || orderCode.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Please enter your order code."
+            );
+        }
+
+        String normalizedOrderCode = orderCode.trim().toUpperCase();
+
+        Order order = orderRepository
+                .findByOrderCode(normalizedOrderCode)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "No order was found with that order code."
+                ));
+
+        return OrderTrackingResponse.from(order);
     }
 
     private void validateOrderDetails(PlaceOrderRequest request) {
