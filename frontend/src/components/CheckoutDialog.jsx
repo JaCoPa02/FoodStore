@@ -55,6 +55,7 @@ export default function CheckoutDialog({
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState(false);
   const [tableError, setTableError] = useState(false);
+  const [contactError, setContactError] = useState(false);
 
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -64,6 +65,7 @@ export default function CheckoutDialog({
 
   const customerNameRef = useRef(null);
   const tableNumberRef = useRef(null);
+  const contactNumberRef = useRef(null);
   const orderSummaryRef = useRef(null);
   const errorAlertRef = useRef(null);
 
@@ -82,6 +84,7 @@ export default function CheckoutDialog({
     setError("");
     setNameError(false);
     setTableError(false);
+    setContactError(false);
 
     setConfirmClose(false);
     setConfirmationOpen(false);
@@ -135,6 +138,7 @@ export default function CheckoutDialog({
     setError("");
     setNameError(false);
     setTableError(false);
+    setContactError(false);
 
     if (!customerName.trim()) {
       setNameError(true);
@@ -153,6 +157,20 @@ export default function CheckoutDialog({
 
       requestAnimationFrame(() => {
         scrollToElement(tableNumberRef);
+      });
+
+      return;
+    }
+
+    const contactValue = contactNumber.trim();
+    if (contactValue && !/^09\d{9}$/.test(contactValue)) {
+      setContactError(true);
+      setError(
+        "Contact number must be a valid Philippines mobile number: exactly 11 digits, starting with 09, no letters (e.g. 09123456789)."
+      );
+
+      requestAnimationFrame(() => {
+        scrollToElement(contactNumberRef);
       });
 
       return;
@@ -458,13 +476,26 @@ export default function CheckoutDialog({
                 />
 
                 <TextField
+                  inputRef={contactNumberRef}
                   label="Contact number"
                   value={contactNumber}
-                  onChange={(event) => setContactNumber(event.target.value)}
+                  onChange={(event) => {
+                    setContactNumber(event.target.value);
+
+                    if (event.target.value.trim()) {
+                      setContactError(false);
+                      setError("");
+                    }
+                  }}
                   fullWidth
                   autoComplete="tel"
                   placeholder="09XXXXXXXXX"
-                  helperText="Optional"
+                  helperText={
+                    contactError
+                      ? "Must be 11 digits starting with 09, no letters (e.g. 09123456789)."
+                      : "Optional"
+                  }
+                  error={contactError}
                   size="small"
                 />
               </Box>

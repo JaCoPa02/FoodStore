@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
@@ -19,6 +20,10 @@ public class PlaceOrderRequest {
     private String customerName;
 
     @Size(max = 20)
+    @Pattern(
+        regexp = "^09\\d{9}$",
+        message = "Contact number must be a valid Philippines mobile number (11 digits, starting with 09, no letters)."
+    )
     private String contactNumber;
 
     @NotNull
