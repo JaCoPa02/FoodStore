@@ -1,6 +1,7 @@
 package com.ciiccstore.foodstore.product;
 
 import com.ciiccstore.foodstore.category.Category;
+import jakarta.persistence.Index;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 
@@ -11,7 +12,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "products")
+@Table(
+        name = "products",
+        indexes = {
+                @Index(name = "idx_products_available", columnList = "available"),
+                @Index(name = "idx_products_category_id", columnList = "category_id"),
+                @Index(name = "idx_products_name", columnList = "name"),
+        }
+)
 public class Product {
 
     @Id
@@ -46,7 +54,7 @@ public class Product {
     @DecimalMax("5.0")
     @Digits(integer = 1, fraction = 2)
     @Column(precision = 3, scale = 2)
-    private BigDecimal rating;
+    private BigDecimal rating = BigDecimal.ZERO;
 
     @Column(nullable = false)
     private Boolean available = true;

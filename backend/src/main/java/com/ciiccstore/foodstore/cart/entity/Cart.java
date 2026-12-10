@@ -1,20 +1,35 @@
+
 package com.ciiccstore.foodstore.cart.entity;
 
+import com.ciiccstore.foodstore.customer.UserAccount;
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "carts")
+@Table(
+        name = "carts",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_cart_customer",
+                        columnNames = "customer_id"
+                )
+        }
+)
 public class Cart {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(unique = true, length = 100)
     private String guestSessionId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id", unique = true)
+    private UserAccount customer;
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -36,6 +51,14 @@ public class Cart {
 
     public void setGuestSessionId(String guestSessionId) {
         this.guestSessionId = guestSessionId;
+    }
+
+    public UserAccount getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(UserAccount customer) {
+        this.customer = customer;
     }
 
     public LocalDateTime getCreatedAt() {

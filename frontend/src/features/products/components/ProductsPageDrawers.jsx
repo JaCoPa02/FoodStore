@@ -1,69 +1,30 @@
-import { Badge, Box, Drawer, Fab } from "@mui/material";
+import { Box, Drawer } from "@mui/material";
 
-import { SlidersHorizontal, ShoppingCart } from "lucide-react";
+const drawerBackdropProps = {
+  sx: {
+    backgroundColor: "transparent",
+    backdropFilter: "none",
+    transition: "none",
+  },
+};
 
 export default function ProductsPageDrawers({
-  isMobileTablet,
-  isLargeLaptop,
   filterDrawerOpen,
   setFilterDrawerOpen,
   cartDrawerOpen,
   setCartDrawerOpen,
   filtersContent,
   cartContent,
-  cartItemCount,
 }) {
   return (
     <>
-      {/* FLOATING FILTER BUTTON */}
-
-      {isMobileTablet && (
-        <Fab
-          size="medium"
-          color="primary"
-          aria-label="Open filters"
-          onClick={() => setFilterDrawerOpen(true)}
-          sx={{
-            position: "absolute",
-            left: 16,
-            bottom: 16,
-            zIndex: 20,
-            boxShadow: 3,
-          }}
-        >
-          <SlidersHorizontal size={20} />
-        </Fab>
-      )}
-
-      {/* FLOATING CART BUTTON */}
-
-      {!isLargeLaptop && (
-        <Fab
-          size="medium"
-          color="primary"
-          aria-label="Open cart"
-          onClick={() => setCartDrawerOpen(true)}
-          sx={{
-            position: "absolute",
-            right: 16,
-            bottom: 16,
-            zIndex: 20,
-            boxShadow: 3,
-          }}
-        >
-          <Badge badgeContent={cartItemCount} color="error" overlap="circular">
-            <ShoppingCart size={20} />
-          </Badge>
-        </Fab>
-      )}
-
       {/* FILTER DRAWER */}
-
       <Drawer
         anchor="left"
         open={filterDrawerOpen}
         onClose={() => setFilterDrawerOpen(false)}
         slotProps={{
+          backdrop: drawerBackdropProps,
           paper: {
             sx: {
               width: {
@@ -92,12 +53,12 @@ export default function ProductsPageDrawers({
       </Drawer>
 
       {/* CART DRAWER */}
-
       <Drawer
         anchor="right"
         open={cartDrawerOpen}
         onClose={() => setCartDrawerOpen(false)}
         slotProps={{
+          backdrop: drawerBackdropProps,
           paper: {
             sx: {
               width: {

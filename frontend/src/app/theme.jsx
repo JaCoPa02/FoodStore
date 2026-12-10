@@ -58,6 +58,7 @@ export const createAppTheme = (mode) => {
           },
         },
       },
+      
 
       MuiPaper: {
         styleOverrides: {

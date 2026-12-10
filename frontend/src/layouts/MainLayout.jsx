@@ -1,9 +1,13 @@
 import { Box, Container } from "@mui/material";
-import { Outlet } from "react-router";
+import { Outlet, useNavigation } from "react-router";
 
 import Navbar from "../components/Navbar";
+import PageLoading from "../components/PageLoading";
 
 export default function MainLayout() {
+  const navigation = useNavigation();
+  const isNavigating = navigation.state === "loading";
+
   return (
     <Box
       sx={{
@@ -39,6 +43,7 @@ export default function MainLayout() {
           flexDirection: "column",
         }}
       >
+        <PageLoading open={isNavigating} message="Loading page…" />
         <Outlet />
       </Container>
     </Box>

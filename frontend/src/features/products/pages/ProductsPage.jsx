@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { Box, useMediaQuery, useTheme } from "@mui/material";
+import { Badge, Box, Fab, useMediaQuery, useTheme } from "@mui/material";
+
+import { SlidersHorizontal, ShoppingCart } from "lucide-react";
 
 import ProductsPageLayout from "../components/ProductsPageLayout";
 import ProductsPageDrawers from "../components/ProductsPageDrawers";
@@ -9,46 +11,75 @@ import ProductsPageCheckout from "../components/ProductsPageCheckout";
 import ProductFilters from "../components/ProductFilters";
 import CartPanel from "../components/CartPanel";
 
-import {
-  getProductRating,
-  getProductAvailability,
-  getProductPopularity,
-} from "../utils/productUtils";
-
 import useProducts from "../hooks/useProducts";
 import useGuestCart from "../../cart/hooks/useGuestCart";
 
 import { placeOrder } from "../../../services/orderService";
 
-const PRODUCTS_PER_PAGE = 6;
+import sanitizeError from "../../../utils/sanitizeError";
+
+const PRODUCTS_PER_PAGE = 9;
 
 export default function ProductsPage() {
   const theme = useTheme();
 
   // ------------------------------------
-  // Backend product data
+  // Filter states
   // ------------------------------------
 
-  const { products = [], categories = [], loading, error } = useProducts();
+  const [search, setSearch] = useState("");
 
-  const categoryOptions = useMemo(
-    () => ["All", ...categories.map((category) => category.name)],
-    [categories],
-  );
+  const [selectedCategory, setSelectedCategory] = useState("All");
 
-  const productPrices = useMemo(
-    () =>
-      products
-        .map((product) => Number(product.price))
-        .filter((price) => Number.isFinite(price)),
-    [products],
-  );
+  // Backend category ID corresponding to selectedCategory (null = "All").
+  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
 
-  const MIN_PRODUCT_PRICE =
-    productPrices.length > 0 ? Math.floor(Math.min(...productPrices)) : 0;
+  const [priceRange, setPriceRange] = useState([0, 1000]);
 
-  const MAX_PRODUCT_PRICE =
-    productPrices.length > 0 ? Math.ceil(Math.max(...productPrices)) : 1000;
+  const [minRating, setMinRating] = useState(0);
+
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+  const [sortBy, setSortBy] = useState("popular");
+
+  // ------------------------------------
+  // Pagination state (declared before useProducts so page can be passed)
+  // ------------------------------------
+
+  const [currentPage, setCurrentPage] = useState(0);
+  const [animationDirection, setAnimationDirection] = useState("down");
+
+  // ------------------------------------
+  // Backend product data (server-side pagination + filtering)
+  // ------------------------------------
+
+  const {
+    categories = [],
+    pagination,
+    products: pageProducts = [],
+    loading,
+    error,
+  } = useProducts({
+    categoryId: selectedCategoryId,
+    search,
+    minPrice: priceRange[0],
+    maxPrice: priceRange[1],
+    minRating,
+    page: currentPage,
+    size: PRODUCTS_PER_PAGE,
+    sort: sortBy,
+  });
+
+  // Keep selectedCategoryId in sync with selectedCategory + categories.
+  useEffect(() => {
+    if (selectedCategory === "All") {
+      setSelectedCategoryId(null);
+      return;
+    }
+
+    const cat = categories.find((c) => c.name === selectedCategory);
+    setSelectedCategoryId(cat?.id ?? null);
+  }, [selectedCategory, categories]);
 
   // ------------------------------------
   // Responsive breakpoints
@@ -60,50 +91,9 @@ export default function ProductsPage() {
 
   const isShortScreen = useMediaQuery("(max-height: 760px)");
 
-  // ------------------------------------
-  // Filter states
-  // ------------------------------------
+  const totalPages = Math.max(1, pagination.totalPages || 1);
 
-  const [search, setSearch] = useState("");
-
-  const [selectedCategory, setSelectedCategory] = useState("All");
-
-  const [priceRange, setPriceRange] = useState([0, 1000]);
-
-  useEffect(() => {
-    if (products.length > 0) {
-      setPriceRange([MIN_PRODUCT_PRICE, MAX_PRODUCT_PRICE]);
-    }
-  }, [products.length, MIN_PRODUCT_PRICE, MAX_PRODUCT_PRICE]);
-
-  const [minRating, setMinRating] = useState(0);
-
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
-
-  const [sortBy, setSortBy] = useState("popular");
-
-  // ------------------------------------
-  // Guest cart
-  // ------------------------------------
-
-  const {
-    cart,
-    subtotal,
-    totalItems: cartItemCount,
-    addToCart,
-    increaseQuantity,
-    decreaseQuantity,
-    removeFromCart,
-    clearCart,
-  } = useGuestCart();
-
-  // ------------------------------------
-  // Pagination
-  // ------------------------------------
-
-  const [currentPage, setCurrentPage] = useState(0);
-
-  const [animationDirection, setAnimationDirection] = useState("down");
+  const safeCurrentPage = Math.min(currentPage, totalPages - 1);
 
   // ------------------------------------
   // Drawer states
@@ -129,130 +119,47 @@ export default function ProductsPage() {
   };
 
   // ------------------------------------
+  // Guest cart
+  // ------------------------------------
+
+  const {
+    cart,
+    subtotal,
+    totalItems: cartItemCount,
+    addToCart,
+    increaseQuantity,
+    decreaseQuantity,
+    removeFromCart,
+    clearCart,
+  } = useGuestCart();
+
+  // ------------------------------------
   // Place order and clear cart
   // ------------------------------------
 
   const handlePlaceOrder = async (orderDetails) => {
-    // First, place the order successfully.
-    const result = await placeOrder(orderDetails, cart);
-
-    // Clear the cart only after successful order placement.
     try {
-      await clearCart();
-    } catch (err) {
-      console.error(
-        "Order placed successfully, but failed to clear the cart:",
-        err,
-      );
-    }
+      // First, place the order successfully.
+      const result = await placeOrder(orderDetails, cart);
 
-    return result;
-  };
-
-  // ------------------------------------
-  // Filtering and sorting
-  // ------------------------------------
-
-  const filteredProducts = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-
-    const filtered = products.filter((product) => {
-      const productPrice = Number(product.price);
-
-      const safePrice = Number.isFinite(productPrice) ? productPrice : 0;
-
-      const matchesCategory =
-        selectedCategory === "All" || product.category === selectedCategory;
-
-      const matchesSearch =
-        !normalizedSearch ||
-        product.name?.toLowerCase().includes(normalizedSearch) ||
-        product.description?.toLowerCase().includes(normalizedSearch);
-
-      const matchesPrice =
-        safePrice >= priceRange[0] && safePrice <= priceRange[1];
-
-      const matchesRating = getProductRating(product) >= minRating;
-
-      const matchesAvailability =
-        !onlyAvailable || getProductAvailability(product);
-
-      return (
-        matchesCategory &&
-        matchesSearch &&
-        matchesPrice &&
-        matchesRating &&
-        matchesAvailability
-      );
-    });
-
-    switch (sortBy) {
-      case "price-low":
-        filtered.sort((a, b) => Number(a.price) - Number(b.price));
-        break;
-
-      case "price-high":
-        filtered.sort((a, b) => Number(b.price) - Number(a.price));
-        break;
-
-      case "rating":
-        filtered.sort((a, b) => getProductRating(b) - getProductRating(a));
-        break;
-
-      case "popular":
-      default:
-        filtered.sort(
-          (a, b) => getProductPopularity(b) - getProductPopularity(a),
+      // Clear the cart only after successful order placement.
+      try {
+        await clearCart();
+      } catch (err) {
+        console.error(
+          "Order placed successfully, but failed to clear the cart:",
+          err,
         );
-        break;
+      }
+
+      return result;
+    } catch (err) {
+      throw new Error(sanitizeError(err));
     }
-
-    return filtered;
-  }, [
-    products,
-    search,
-    selectedCategory,
-    priceRange,
-    minRating,
-    onlyAvailable,
-    sortBy,
-  ]);
-
-  // ------------------------------------
-  // Pagination calculations
-  // ------------------------------------
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE),
-  );
-
-  const safeCurrentPage = Math.min(currentPage, totalPages - 1);
-
-  const visibleProducts = useMemo(() => {
-    const startIndex = safeCurrentPage * PRODUCTS_PER_PAGE;
-
-    return filteredProducts.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
-  }, [filteredProducts, safeCurrentPage]);
-
-  const handlePreviousPage = () => {
-    setAnimationDirection("up");
-
-    setCurrentPage((previousPage) =>
-      previousPage <= 0 ? totalPages - 1 : previousPage - 1,
-    );
-  };
-
-  const handleNextPage = () => {
-    setAnimationDirection("down");
-
-    setCurrentPage((previousPage) =>
-      previousPage >= totalPages - 1 ? 0 : previousPage + 1,
-    );
   };
 
   // ------------------------------------
-  // Filter handlers
+  // Filter handlers (reset page to 0 on any filter change)
   // ------------------------------------
 
   const handleSearchChange = (value) => {
@@ -263,6 +170,7 @@ export default function ProductsPage() {
   const handleCategoryChange = (category) => {
     setSelectedCategory(category);
     setCurrentPage(0);
+    // selectedCategoryId is synced via the useEffect above.
   };
 
   const handlePriceRangeChange = (value) => {
@@ -358,6 +266,11 @@ export default function ProductsPage() {
   // Shared filters
   // ------------------------------------
 
+  const categoryOptions = useMemo(
+    () => ["All", ...categories.map((category) => category.name)],
+    [categories],
+  );
+
   const filtersContent = (
     <ProductFilters
       categories={categoryOptions}
@@ -365,8 +278,8 @@ export default function ProductsPage() {
       onCategoryChange={handleCategoryChange}
       search={search}
       onSearchChange={handleSearchChange}
-      minPrice={MIN_PRODUCT_PRICE}
-      maxPrice={MAX_PRODUCT_PRICE}
+      minPrice={0}
+      maxPrice={1000}
       priceRange={priceRange}
       onPriceRangeChange={handlePriceRangeChange}
       minRating={minRating}
@@ -394,7 +307,43 @@ export default function ProductsPage() {
   );
 
   // ------------------------------------
-  // Page components
+  // Bottom action buttons
+  // ------------------------------------
+
+  const filterActionContent = isMobileTablet ? (
+    <Fab
+      disableRipple
+      size="medium"
+      color="primary"
+      aria-label="Open filters"
+      onClick={() => setFilterDrawerOpen(true)}
+      sx={{
+        boxShadow: 2,
+      }}
+    >
+      <SlidersHorizontal size={20} />
+    </Fab>
+  ) : null;
+
+  const cartActionContent = !isLargeLaptop ? (
+    <Fab
+      disableRipple
+      size="medium"
+      color="primary"
+      aria-label="Open cart"
+      onClick={() => setCartDrawerOpen(true)}
+      sx={{
+        boxShadow: 2,
+      }}
+    >
+      <Badge badgeContent={cartItemCount} color="error" overlap="circular">
+        <ShoppingCart size={20} />
+      </Badge>
+    </Fab>
+  ) : null;
+
+  // ------------------------------------
+  // Page render
   // ------------------------------------
 
   return (
@@ -414,28 +363,33 @@ export default function ProductsPage() {
         isShortScreen={isShortScreen}
         filtersContent={filtersContent}
         cartContent={cartContent}
+        filterActionContent={filterActionContent}
+        cartActionContent={cartActionContent}
         loading={loading}
         error={error}
-        filteredProducts={filteredProducts}
-        visibleProducts={visibleProducts}
+        filteredProducts={pageProducts}
+        visibleProducts={pageProducts}
         handleAddToCart={handleAddToCart}
         animationDirection={animationDirection}
         safeCurrentPage={safeCurrentPage}
         totalPages={totalPages}
-        handlePreviousPage={handlePreviousPage}
-        handleNextPage={handleNextPage}
+        handlePreviousPage={() => {
+          setAnimationDirection("up");
+          setCurrentPage((previousPage) => Math.max(0, previousPage - 1));
+        }}
+        handleNextPage={() => {
+          setAnimationDirection("down");
+          setCurrentPage((previousPage) => Math.min(totalPages - 1, previousPage + 1));
+        }}
       />
 
       <ProductsPageDrawers
-        isMobileTablet={isMobileTablet}
-        isLargeLaptop={isLargeLaptop}
         filterDrawerOpen={filterDrawerOpen}
         setFilterDrawerOpen={setFilterDrawerOpen}
         cartDrawerOpen={cartDrawerOpen}
         setCartDrawerOpen={setCartDrawerOpen}
         filtersContent={filtersContent}
         cartContent={cartContent}
-        cartItemCount={cartItemCount}
       />
 
       <ProductsPageCheckout

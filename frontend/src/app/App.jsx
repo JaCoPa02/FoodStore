@@ -5,6 +5,8 @@ import { RouterProvider } from "react-router";
 
 import router from "./router";
 import { createAppTheme, ThemeModeContext } from "./theme";
+import { AuthProvider } from "../features/auth/context/AuthContext";
+import GuestDataSyncManager from "../features/auth/components/GuestDataSyncManager";
 
 function App() {
   const [mode, setMode] = useState(() => {
@@ -25,7 +27,11 @@ function App() {
     <ThemeModeContext.Provider value={{ mode, toggleMode }}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <RouterProvider router={router} />
+
+        <AuthProvider>
+          <GuestDataSyncManager />
+          <RouterProvider router={router} />
+        </AuthProvider>
       </ThemeProvider>
     </ThemeModeContext.Provider>
   );

@@ -1,3 +1,4 @@
+
 package com.ciiccstore.foodstore.order.dto;
 
 import com.ciiccstore.foodstore.order.Order;
@@ -15,12 +16,14 @@ public class OrderResponse {
 
     private Long id;
     private String orderCode;
+    private String trackingToken;
     private String customerName;
     private String contactNumber;
     private OrderType orderType;
     private String tableNumber;
     private PaymentMethod paymentMethod;
     private OrderStatus status;
+    private String preparedByChef;
     private BigDecimal subtotal;
     private BigDecimal total;
     private LocalDateTime createdAt;
@@ -30,17 +33,26 @@ public class OrderResponse {
     }
 
     public static OrderResponse from(Order order) {
+        return from(order, null);
+    }
+
+    public static OrderResponse from(
+            Order order,
+            String trackingToken
+    ) {
 
         OrderResponse response = new OrderResponse();
 
         response.id = order.getId();
         response.orderCode = order.getOrderCode();
+        response.trackingToken = trackingToken;
         response.customerName = order.getCustomerName();
         response.contactNumber = order.getContactNumber();
         response.orderType = order.getOrderType();
         response.tableNumber = order.getTableNumber();
         response.paymentMethod = order.getPaymentMethod();
         response.status = order.getStatus();
+        response.preparedByChef = order.getPreparedByChef();
         response.subtotal = order.getSubtotal();
         response.total = order.getTotal();
         response.createdAt = order.getCreatedAt();
@@ -59,6 +71,10 @@ public class OrderResponse {
 
     public String getOrderCode() {
         return orderCode;
+    }
+
+    public String getTrackingToken() {
+        return trackingToken;
     }
 
     public String getCustomerName() {
@@ -83,6 +99,10 @@ public class OrderResponse {
 
     public OrderStatus getStatus() {
         return status;
+    }
+
+    public String getPreparedByChef() {
+        return preparedByChef;
     }
 
     public BigDecimal getSubtotal() {
@@ -177,6 +197,7 @@ public class OrderResponse {
         public static ComponentResponse from(
                 OrderItemComponent component
         ) {
+
             ComponentResponse response = new ComponentResponse();
 
             response.productId = component.getProductId();

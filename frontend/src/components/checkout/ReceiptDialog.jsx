@@ -1,5 +1,7 @@
 import { Box, Button, Dialog, Divider, Stack, Typography } from "@mui/material";
 
+import { useState } from "react";
+
 import {
   CheckCircle2,
   Printer,
@@ -9,6 +11,7 @@ import {
   CreditCard,
   Table2,
   ReceiptText,
+  Copy,
 } from "lucide-react";
 
 /* -------------------------------------------
@@ -129,6 +132,21 @@ export default function ReceiptDialog({ open, receipt, onClose, formatPrice }) {
   if (!receipt) return null;
 
   const { result, details = {}, cart = [], subtotal = 0 } = receipt;
+
+  const trackingToken = result?.trackingToken;
+
+  const [copyMessage, setCopyMessage] = useState("");
+
+  const handleCopyTrackingToken = async () => {
+    if (!trackingToken) return;
+
+    try {
+      await navigator.clipboard.writeText(trackingToken);
+      setCopyMessage("Tracking token copied!");
+    } catch {
+      setCopyMessage("Unable to copy. Please copy the token manually.");
+    }
+  };
 
   const orderCode =
     result?.orderCode || result?.code || result?.id || "Order confirmed";
@@ -545,6 +563,70 @@ export default function ReceiptDialog({ open, receipt, onClose, formatPrice }) {
               </Typography>
             </Box>
           </Box>
+
+          {/* Guest tracking credentials - excluded from printed receipt */}
+          {trackingToken && (
+            <Box
+              sx={{
+                mt: 2,
+                p: 2,
+                border: "1px solid",
+                borderColor: "primary.main",
+                borderRadius: 1.5,
+                backgroundColor: "action.hover",
+              }}
+            >
+              <Typography sx={{ fontWeight: 900, fontSize: 14 }}>
+                Your Order Tracking Token
+              </Typography>
+
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 0.75, mb: 1.5 }}
+              >
+                Keep this token private. You need it together with your order
+                code to track this guest order on another device.
+              </Typography>
+
+              <Box
+                sx={{
+                  p: 1.25,
+                  borderRadius: 1,
+                  backgroundColor: "background.paper",
+                  border: "1px solid",
+                  borderColor: "divider",
+                  overflowWrap: "anywhere",
+                  fontFamily: "monospace",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  userSelect: "all",
+                }}
+              >
+                {trackingToken}
+              </Box>
+
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<Copy size={16} />}
+                onClick={handleCopyTrackingToken}
+                sx={{ mt: 1.5, fontWeight: 800 }}
+              >
+                Copy tracking token
+              </Button>
+
+              {copyMessage && (
+                <Typography
+                  variant="caption"
+                  color="success.main"
+                  sx={{ display: "block", mt: 1 }}
+                >
+                  {copyMessage}
+                </Typography>
+              )}
+            </Box>
+          )}
 
           {/* Customer details */}
           <Box

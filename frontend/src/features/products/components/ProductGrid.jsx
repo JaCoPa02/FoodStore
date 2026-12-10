@@ -14,7 +14,6 @@ export default function ProductGrid({
         width: "100%",
         minWidth: 0,
 
-        // Let the parent ProductsPage scroll.
         height: "auto",
         minHeight: 0,
         overflow: "visible",
@@ -38,7 +37,6 @@ export default function ProductGrid({
           width: "100%",
           minWidth: 0,
 
-          // The grid should grow naturally.
           height: "auto",
 
           display: "grid",
@@ -49,9 +47,8 @@ export default function ProductGrid({
             lg: "repeat(3, minmax(0, 1fr))",
           },
 
-          // Don't force fixed grid rows.
-          gridTemplateRows: "auto",
-          gridAutoRows: "auto",
+          // Match the updated ProductCard height.
+          gridAutoRows: "500px",
 
           gap: {
             xs: 1.5,
@@ -91,11 +88,8 @@ export default function ProductGrid({
             key={product.id}
             sx={{
               width: "100%",
+              height: "100%",
               minWidth: 0,
-
-              // Keep card heights consistent.
-              height: 350,
-
               minHeight: 0,
               overflow: "visible",
             }}

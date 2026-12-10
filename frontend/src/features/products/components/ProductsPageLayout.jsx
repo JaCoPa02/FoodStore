@@ -9,6 +9,8 @@ export default function ProductsPageLayout({
   isShortScreen,
   filtersContent,
   cartContent,
+  filterActionContent,
+  cartActionContent,
   loading,
   error,
   filteredProducts,
@@ -42,6 +44,7 @@ export default function ProductsPageLayout({
           minWidth: 0,
           minHeight: 0,
           display: "grid",
+          alignItems: "stretch",
           gridTemplateColumns: {
             xs: "minmax(0, 1fr)",
             md: "220px minmax(0, 1fr)",
@@ -58,13 +61,13 @@ export default function ProductsPageLayout({
         }}
       >
         {/* LEFT FILTER PANEL */}
-
         {!isMobileTablet && (
           <Paper
             elevation={0}
             sx={{
               display: "flex",
               flexDirection: "column",
+              alignItems: "stretch",
               width: "100%",
               height: "100%",
               minWidth: 0,
@@ -78,7 +81,6 @@ export default function ProductsPageLayout({
         )}
 
         {/* MIDDLE PRODUCTS PANEL */}
-
         <Paper
           elevation={0}
           sx={{
@@ -93,6 +95,7 @@ export default function ProductsPageLayout({
             flexDirection: "column",
           }}
         >
+          {/* PRODUCTS SCROLL AREA */}
           <Box
             sx={{
               flex: "1 1 0",
@@ -161,33 +164,107 @@ export default function ProductsPageLayout({
             )}
           </Box>
 
-          {/* PAGINATION */}
-
+          {/* BOTTOM TOOLBAR: FILTER, PAGINATION, CART */}
           <Box
             sx={{
               flexShrink: 0,
+              position: "relative",
               width: "100%",
-              borderRadius: 1,
+              minHeight: 64,
+              boxSizing: "border-box",
+              px: {
+                xs: 1.5,
+                sm: 2,
+              },
+              py: 1,
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
               backgroundColor: "background.paper",
+              borderRadius: 1,
+              border: 1,
+              borderColor: "divider",
+
+              // Keep action buttons inside the toolbar.
+              "& .MuiIconButton-root, & .MuiFab-root": {
+                position: "static",
+                transform: "none",
+                flexShrink: 0,
+                m: 0,
+              },
+
+              // Remove IconButton hover, click and focus backgrounds.
+              "& .MuiIconButton-root": {
+                backgroundColor: "transparent",
+                "&:hover": {
+                  backgroundColor: "transparent",
+                },
+                "&:active": {
+                  backgroundColor: "transparent",
+                },
+                "&.Mui-focusVisible": {
+                  backgroundColor: "transparent",
+                },
+                "& .MuiTouchRipple-root": {
+                  display: "none",
+                },
+              },
             }}
           >
-            <ProductPagination
-              currentPage={safeCurrentPage}
-              totalPages={totalPages}
-              onPrevious={handlePreviousPage}
-              onNext={handleNextPage}
-            />
+            {/* LEFT: FILTER ACTION */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-start",
+                minWidth: 0,
+                height: "100%",
+              }}
+            >
+              {filterActionContent}
+            </Box>
+
+            {/* CENTER: PAGINATION */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: 0,
+                height: "100%",
+              }}
+            >
+              <ProductPagination
+                currentPage={safeCurrentPage}
+                totalPages={totalPages}
+                onPrevious={handlePreviousPage}
+                onNext={handleNextPage}
+              />
+            </Box>
+
+            {/* RIGHT: CART ACTION */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                minWidth: 0,
+                height: "100%",
+              }}
+            >
+              {cartActionContent}
+            </Box>
           </Box>
         </Paper>
 
         {/* RIGHT CART PANEL */}
-
         {isLargeLaptop && (
           <Paper
             elevation={0}
             sx={{
               display: "flex",
               flexDirection: "column",
+              alignItems: "stretch",
               flex: "1 1 0",
               width: "100%",
               height: "100%",
@@ -204,6 +281,7 @@ export default function ProductsPageLayout({
                 minHeight: 0,
                 display: "flex",
                 flexDirection: "column",
+                alignItems: "stretch",
                 overflow: "hidden",
                 p: 2,
               }}

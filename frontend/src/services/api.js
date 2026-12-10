@@ -12,7 +12,10 @@ async function request(endpoint) {
 }
 
 export const productApi = {
-  getProducts({ categoryId, search } = {}) {
+  getProducts({
+    categoryId, search, minPrice, maxPrice, minRating,
+    page = 0, size = 6, sort = "popular"
+  } = {}) {
     const params = new URLSearchParams();
 
     if (categoryId) {
@@ -22,6 +25,22 @@ export const productApi = {
     if (search) {
       params.append("search", search);
     }
+
+    if (minPrice != null) {
+      params.append("minPrice", String(minPrice));
+    }
+
+    if (maxPrice != null) {
+      params.append("maxPrice", String(maxPrice));
+    }
+
+    if (minRating != null) {
+      params.append("minRating", String(minRating));
+    }
+
+    params.append("page", String(page));
+    params.append("size", String(size));
+    params.append("sort", sort);
 
     const query = params.toString();
 

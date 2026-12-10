@@ -10,10 +10,7 @@ export default function ProductPagination({
 }) {
   const safeTotalPages = Math.max(1, totalPages || 1);
 
-  // currentPage is zero-based: 0, 1, 2...
-  // Displayed page number is one-based: 1, 2, 3...
   const displayedPage = currentPage + 1;
-
   const progress = (displayedPage / safeTotalPages) * 100;
 
   const isFirstPage = currentPage <= 0;
@@ -22,13 +19,13 @@ export default function ProductPagination({
   return (
     <Box
       sx={{
-        width: "100%",
+        width: "fit-content",
         flexShrink: 0,
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        mt: 2,
-        pb: 1,
+        m: 0,
+        p: 0,
       }}
     >
       <Box

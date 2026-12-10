@@ -1,3 +1,4 @@
+
 package com.ciiccstore.foodstore.cart.repository;
 
 import com.ciiccstore.foodstore.cart.entity.Cart;
@@ -10,4 +11,7 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
 
     @EntityGraph(attributePaths = {"items", "items.product"})
     Optional<Cart> findByGuestSessionId(String guestSessionId);
+
+    @EntityGraph(attributePaths = {"items", "items.product"})
+    Optional<Cart> findByCustomer_Id(Long customerId);
 }

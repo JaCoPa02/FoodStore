@@ -1,5 +1,6 @@
 package com.ciiccstore.foodstore.category;
 
+import jakarta.persistence.Index;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -14,6 +15,9 @@ import java.time.LocalDateTime;
                         name = "uk_category_name",
                         columnNames = "name"
                 )
+        },
+        indexes = {
+                @Index(name = "idx_categories_active", columnList = "active")
         }
 )
 public class Category {

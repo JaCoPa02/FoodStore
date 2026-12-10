@@ -1,195 +1,220 @@
-import {
-  Box,
-  Button,
-  Paper,
-  Typography,
-  Chip,
-  Rating,
-  useTheme,
-} from "@mui/material";
+import { Box, Button, Paper, Typography, Chip, useTheme } from "@mui/material";
 
 import { Plus, Star } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 
-export default function ProductCard({ product, onAddToCart }) {
+export default memo(function ProductCard({ product, onAddToCart }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
+  const primary = theme.palette.primary.main;
 
   const [imageError, setImageError] = useState(false);
 
   const rating = Math.min(5, Math.max(0, Number(product.rating) || 0));
-
   const productImage = product.imageUrl || product.image;
-
-  const productEmoji =
-    product.emoji || (product.type === "BUNDLE" ? "🍔🍟🥤" : "🍽️");
-
   const showImage = productImage && !imageError;
+
+  const category =
+    typeof product.category === "object"
+      ? product.category?.name || "Uncategorized"
+      : product.category || "Uncategorized";
 
   return (
     <Paper
       elevation={0}
       sx={{
-        height: "100%",
+        height: 500,
         minWidth: 0,
         overflow: "hidden",
-
         display: "flex",
         flexDirection: "column",
-
         borderRadius: 1,
-
         backgroundColor: "background.paper",
         color: "text.primary",
-
-        transition: "transform 200ms ease, box-shadow 200ms ease",
+        border: "1px solid",
+        borderColor: "divider",
+        transition: "transform 300ms ease, box-shadow 300ms ease",
 
         "&:hover": {
-          transform: "translateY(-4px)",
           boxShadow: isDark
-            ? "0 14px 30px rgba(0,0,0,0.25)"
-            : "0 14px 30px rgba(0,0,0,0.08)",
-
-          "& .product-circle": {
-            animation: "spinCircle 5s linear infinite",
-          },
+            ? "0 12px 30px rgba(0, 0, 0, 0.35)"
+            : "0 12px 30px rgba(0, 0, 0, 0.12)",
 
           "& .product-image": {
-            transform: "translate(-50%, -50%) scale(1.08)",
-          },
-        },
-
-        "@keyframes spinCircle": {
-          from: {
-            transform: "translate(-50%, -50%) rotate(0deg)",
-          },
-          to: {
-            transform: "translate(-50%, -50%) rotate(360deg)",
+            transform: "translate(-50%, -50%) scale(1.06) rotate(-2deg)",
           },
         },
       }}
     >
+      {/* PRODUCT IMAGE SECTION */}
       <Box
         sx={{
           position: "relative",
-
-          flex: "6 0 0",
+          flex: "0 0 70%",
           minHeight: 0,
           minWidth: 0,
-
           overflow: "hidden",
-
-          transition: "background-color 250ms ease",
+          isolation: "isolate",
+          background: `linear-gradient(145deg, ${primary} 0%, ${primary} 65%, #102B49 130%)`,
         }}
       >
-        {/* Decorative circle */}
+        {/* BACKGROUND DECORATIVE GLOW */}
         <Box
-          className="product-circle"
           sx={{
             position: "absolute",
-
-            width: 190,
-            height: 190,
-
+            width: { xs: 210, sm: 250, md: 290 },
+            height: { xs: 210, sm: 250, md: 290 },
             borderRadius: "50%",
-
             top: "50%",
             left: "50%",
-
-            background: isDark
-              ? "radial-gradient(circle, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.025) 65%, transparent 100%)"
-              : "radial-gradient(circle, rgba(0,0,0,0.055) 0%, rgba(0,0,0,0.015) 65%, transparent 100%)",
-
-            border: "1px solid",
-            borderColor: isDark
-              ? "rgba(255,255,255,0.06)"
-              : "rgba(0,0,0,0.035)",
-
             transform: "translate(-50%, -50%)",
-            transformOrigin: "center",
+            background:
+              "radial-gradient(circle, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.06) 55%, transparent 72%)",
+            pointerEvents: "none",
           }}
         />
 
-        {/* Category badge */}
-        <Chip
-          icon={
-            <Box
-              component="span"
-              sx={{
-                width: 5,
-                height: 5,
-                borderRadius: "50%",
-                backgroundColor: isDark ? "#90CAF9" : "#1976D2",
-                ml: "10px !important",
-              }}
-            />
-          }
-          label={
-            typeof product.category === "object"
-              ? product.category?.name || "Uncategorized"
-              : product.category || "Uncategorized"
-          }
-          size="small"
+        {/* DECORATIVE OUTER RING */}
+        <Box
           sx={{
             position: "absolute",
-            top: 12,
-            left: 12,
-            zIndex: 2,
-
-            height: 27,
-            maxWidth: "calc(100% - 24px)",
-
-            borderRadius: 1,
-
-            color: isDark ? "#E8EAF0" : "#334155",
-
-            backgroundColor: isDark
-              ? "rgba(35,35,35,0.72)"
-              : "rgba(255,255,255,0.78)",
-
-            border: "1px solid",
-            borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
-
-            backdropFilter: "blur(12px)",
-            WebkitBackdropFilter: "blur(12px)",
-
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: 0.2,
-
-            "& .MuiChip-label": {
-              px: 1,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            },
-
-            "& .MuiChip-icon": {
-              mr: 0.5,
-            },
+            width: { xs: 230, sm: 280, md: 320 },
+            aspectRatio: "1",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            borderRadius: "50%",
+            border: "1px solid rgba(255,255,255,0.16)",
+            pointerEvents: "none",
           }}
         />
 
-        {/* Product image or not-found emoji */}
+        {/* SECOND DECORATIVE RING */}
+        <Box
+          sx={{
+            position: "absolute",
+            width: { xs: 175, sm: 215, md: 245 },
+            aspectRatio: "1",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            borderRadius: "50%",
+            border: "1px dashed rgba(255,255,255,0.22)",
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* DECORATIVE CORNER CIRCLES */}
+        <Box
+          sx={{
+            position: "absolute",
+            top: -35,
+            right: -35,
+            width: { xs: 95, sm: 125 },
+            height: { xs: 95, sm: 125 },
+            borderRadius: "50%",
+            backgroundColor: "rgba(255,255,255,0.07)",
+            pointerEvents: "none",
+          }}
+        />
+
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: -45,
+            left: -35,
+            width: { xs: 110, sm: 150 },
+            height: { xs: 110, sm: 150 },
+            borderRadius: "50%",
+            backgroundColor: "rgba(255,255,255,0.06)",
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* TOP BADGES */}
+        <Box
+          sx={{
+            position: "absolute",
+            top: { xs: 10, sm: 14 },
+            left: { xs: 10, sm: 14 },
+            right: { xs: 10, sm: 14 },
+            zIndex: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+          }}
+        >
+          {/* CATEGORY BADGE */}
+          <Chip
+            label={category}
+            size="small"
+            sx={{
+              height: { xs: 26, sm: 30 },
+              maxWidth: "65%",
+              borderRadius: 1.5,
+              color: "#FFFFFF",
+              backgroundColor: "rgba(0,0,0,0.20)",
+              border: "1px solid rgba(255,255,255,0.28)",
+              backdropFilter: "blur(12px)",
+              fontSize: { xs: 9, sm: 10 },
+              fontWeight: 800,
+              letterSpacing: 0.4,
+              "& .MuiChip-label": {
+                px: { xs: 1, sm: 1.25 },
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              },
+            }}
+          />
+
+          {/* RATING BADGE */}
+          <Box
+            sx={{
+              flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 0.65,
+              px: { xs: 1, sm: 1.25 },
+              py: { xs: 0.65, sm: 0.8 },
+              borderRadius: 1.5,
+              backgroundColor: "rgba(0,0,0,0.20)",
+              border: "1px solid rgba(255,255,255,0.28)",
+              backdropFilter: "blur(12px)",
+            }}
+          >
+            <Star size={13} fill="#FFD166" color="#FFD166" />
+
+            <Typography
+              sx={{
+                fontSize: { xs: 10, sm: 11 },
+                fontWeight: 800,
+                color: "#FFFFFF",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {product.rating != null ? rating.toFixed(1) : "New"}
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* PRODUCT IMAGE */}
         <Box
           className="product-image"
           sx={{
             position: "absolute",
             zIndex: 1,
-
-            top: "50%",
+            top: "51%",
             left: "50%",
-
-            width: 180,
-            height: 180,
-
+            width: { xs: "76%", sm: "72%", md: "70%" },
+            height: { xs: "76%", sm: "76%", md: "78%" },
+            maxWidth: { xs: 220, sm: 250, md: 270 },
+            maxHeight: 270,
             display: "grid",
             placeItems: "center",
-
             transform: "translate(-50%, -50%)",
-            transformOrigin: "center",
-
-            transition: "transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1)",
-
+            transition: "transform 350ms ease",
             pointerEvents: "none",
           }}
         >
@@ -198,31 +223,26 @@ export default function ProductCard({ product, onAddToCart }) {
               component="img"
               src={productImage}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               onError={() => setImageError(true)}
               sx={{
                 width: "100%",
                 height: "100%",
-
                 objectFit: "contain",
                 objectPosition: "center",
-
                 display: "block",
-
-                backgroundColor: "transparent",
-
-                border: 0,
-                outline: 0,
-
-                filter: "drop-shadow(0 12px 8px rgba(0,0,0,0.18))",
+                filter: "drop-shadow(0 18px 14px rgba(0,0,0,0.30))",
               }}
             />
           ) : (
             <Typography
               component="span"
               sx={{
-                fontSize: 76,
+                fontSize: { xs: 60, sm: 70, md: 80 },
                 lineHeight: 1,
                 userSelect: "none",
+                filter: "drop-shadow(0 8px 10px rgba(0,0,0,0.15))",
               }}
             >
               🚫
@@ -230,29 +250,122 @@ export default function ProductCard({ product, onAddToCart }) {
           )}
         </Box>
 
-        {/* Unavailable overlay */}
+        {/* BOTTOM PRODUCT LABEL */}
+        <Box
+          sx={{
+            position: "absolute",
+            left: { xs: 10, sm: 14 },
+            right: { xs: 10, sm: 14 },
+            bottom: { xs: 10, sm: 14 },
+            zIndex: 2,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.75,
+              px: { xs: 1.25, sm: 1.75 },
+              py: { xs: 0.65, sm: 0.8 },
+              borderRadius: 10,
+              backgroundColor: "rgba(0,0,0,0.20)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              backdropFilter: "blur(10px)",
+              maxWidth: "100%",
+            }}
+          >
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                flexShrink: 0,
+                borderRadius: "50%",
+                backgroundColor: "#8EF0A0",
+                boxShadow: "0 0 8px rgba(142,240,160,0.8)",
+              }}
+            />
+
+            <Typography
+              sx={{
+                color: "#FFFFFF",
+                fontSize: { xs: 9, sm: 10 },
+                fontWeight: 700,
+                letterSpacing: 0.6,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              MADE FRESH FOR YOU
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* UNAVAILABLE OVERLAY */}
         {!product.available && (
           <Box
             sx={{
               position: "absolute",
               inset: 0,
-              zIndex: 3,
-
+              zIndex: 4,
               display: "grid",
               placeItems: "center",
-
-              backgroundColor: "rgba(0,0,0,0.42)",
+              backgroundColor: "rgba(5,10,18,0.62)",
+              backdropFilter: "blur(5px)",
             }}
           >
-            <Chip
-              label="Currently unavailable"
-              size="small"
+            <Box
               sx={{
-                color: "#fff",
-                fontWeight: 700,
-                backgroundColor: "rgba(0,0,0,0.65)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 1,
+                px: 2,
+                py: 2,
+                borderRadius: 3,
+                backgroundColor: "rgba(0,0,0,0.35)",
+                border: "1px solid rgba(255,255,255,0.20)",
+                textAlign: "center",
               }}
-            />
+            >
+              <Box
+                sx={{
+                  width: 42,
+                  height: 42,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "50%",
+                  backgroundColor: "rgba(255,255,255,0.12)",
+                  color: "#FFFFFF",
+                  fontSize: 21,
+                  fontWeight: 800,
+                }}
+              >
+                !
+              </Box>
+
+              <Typography
+                sx={{
+                  color: "#FFFFFF",
+                  fontSize: { xs: 12, sm: 13 },
+                  fontWeight: 800,
+                }}
+              >
+                Currently unavailable
+              </Typography>
+
+              <Typography
+                sx={{
+                  color: "rgba(255,255,255,0.75)",
+                  fontSize: 10,
+                }}
+              >
+                Please check back later
+              </Typography>
+            </Box>
           </Box>
         )}
       </Box>
@@ -260,31 +373,24 @@ export default function ProductCard({ product, onAddToCart }) {
       {/* Product details */}
       <Box
         sx={{
-          flex: "4 0 0",
+          flex: "0 0 30%",
           minHeight: 0,
           minWidth: 0,
-
           p: 2,
-
           display: "flex",
           flexDirection: "column",
-
-          transition: "background-color 250ms ease",
+          backgroundColor: "background.paper",
         }}
       >
-        {/* Product name */}
         <Typography
           sx={{
             fontSize: 16,
             fontWeight: 800,
             lineHeight: 1.35,
-
-            color: isDark ? "#FFFFFF" : "#102B4C",
-
+            color: "text.primary",
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
-
             flexShrink: 0,
           }}
         >
@@ -294,22 +400,17 @@ export default function ProductCard({ product, onAddToCart }) {
         {/* Description */}
         <Box
           sx={{
-            mt: 1,
-            mb: 1.25,
-
+            mt: 0.75,
+            mb: 1,
             flex: 1,
             minHeight: 0,
             minWidth: 0,
-
             overflowY: "auto",
             overflowX: "hidden",
-
             scrollbarWidth: "none",
-
             "&::-webkit-scrollbar": {
               display: "none",
             },
-
             overscrollBehavior: "contain",
           }}
         >
@@ -317,68 +418,21 @@ export default function ProductCard({ product, onAddToCart }) {
             sx={{
               fontSize: 12,
               lineHeight: 1.6,
-
-              color: isDark ? "#B8D9F8" : "#426789",
-
+              color: "text.secondary",
               overflowWrap: "anywhere",
             }}
           >
-            {product.description}
+            {product.description || "No description available."}
           </Typography>
         </Box>
 
-        {/* Product rating */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 0.75,
-
-            mb: 1,
-
-            flexShrink: 0,
-          }}
-        >
-          <Rating
-            value={rating}
-            max={5}
-            precision={0.5}
-            readOnly
-            size="small"
-            icon={<Star size={15} fill="#F5A623" color="#F5A623" />}
-            emptyIcon={
-              <Star size={15} color={isDark ? "#7890A8" : "#A9B8C8"} />
-            }
-            sx={{
-              fontSize: 15,
-              "& .MuiRating-icon": {
-                mr: "1px",
-              },
-            }}
-          />
-
-          <Typography
-            sx={{
-              fontSize: 11,
-              fontWeight: 700,
-
-              color: isDark ? "#D6E5F5" : "#426789",
-
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {product.rating != null ? rating.toFixed(1) : "New"}
-          </Typography>
-        </Box>
-
-        {/* Price and add to order */}
+        {/* Price and add button */}
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
-
             mt: "auto",
             minWidth: 0,
             flexShrink: 0,
@@ -391,8 +445,7 @@ export default function ProductCard({ product, onAddToCart }) {
               letterSpacing: -0.5,
               whiteSpace: "nowrap",
               flexShrink: 0,
-
-              color: isDark ? "#FFFFFF" : "#102B4C",
+              color: "text.primary",
             }}
           >
             ₱{Number(product.price || 0).toFixed(2)}
@@ -407,14 +460,11 @@ export default function ProductCard({ product, onAddToCart }) {
               minWidth: 0,
               px: 1.5,
               height: 36,
-
               borderRadius: 1,
-
               fontSize: 11,
               fontWeight: 800,
               textTransform: "none",
               whiteSpace: "nowrap",
-
               boxShadow: "none",
 
               "&:hover": {
@@ -433,4 +483,4 @@ export default function ProductCard({ product, onAddToCart }) {
       </Box>
     </Paper>
   );
-}
+});

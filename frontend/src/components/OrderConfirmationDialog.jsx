@@ -38,6 +38,7 @@ export default function OrderConfirmationDialog({
   subtotal = 0,
   paymentMethod = "CASH",
   onConfirmOrder,
+  onPaymentVerified,
 }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -130,6 +131,7 @@ export default function OrderConfirmationDialog({
       return;
     }
 
+    onPaymentVerified?.();
     handleSubmitOrder();
   };
 

@@ -30,6 +30,8 @@ import CancelCheckoutDialog from "./checkout/CancelCheckoutDialog";
 
 import { SelectionCard, SectionHeading } from "./checkout/CheckoutComponents";
 
+import sanitizeError from "../utils/sanitizeError";
+
 export default function CheckoutDialog({
   open,
   onClose,
@@ -60,6 +62,9 @@ export default function CheckoutDialog({
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
 
+  // Tracks whether the demo e-wallet PIN was verified (only relevant for EWALLET).
+  const [paymentVerified, setPaymentVerified] = useState(false);
+
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptData, setReceiptData] = useState(null);
 
@@ -88,6 +93,7 @@ export default function CheckoutDialog({
 
     setConfirmClose(false);
     setConfirmationOpen(false);
+    setPaymentVerified(false);
   }, [open]);
 
   const hasCheckoutData =
@@ -103,6 +109,8 @@ export default function CheckoutDialog({
     orderType,
     tableNumber: orderType === "DINE_IN" ? tableNumber.trim() || null : null,
     paymentMethod,
+    // Only verified for e-wallet orders; cash orders never set this.
+    paymentVerified: paymentMethod === "EWALLET" ? paymentVerified : false,
   });
 
   const scrollToElement = (ref) => {
@@ -219,11 +227,14 @@ export default function CheckoutDialog({
       });
 
       setConfirmationOpen(false);
+      setPaymentVerified(false);
 
       onClose?.();
       setReceiptOpen(true);
 
       return result;
+    } catch (err) {
+      setError(sanitizeError(err));
     } finally {
       setLoading(false);
     }
@@ -700,6 +711,7 @@ export default function CheckoutDialog({
         subtotal={subtotal}
         paymentMethod={paymentMethod}
         onConfirmOrder={handleConfirmOrder}
+        onPaymentVerified={() => setPaymentVerified(true)}
       />
 
       {/* Separate receipt popup */}

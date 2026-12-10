@@ -35,6 +35,13 @@ public class PlaceOrderRequest {
     @NotNull
     private PaymentMethod paymentMethod;
 
+    /**
+     * When true, the e-wallet payment has been verified (demo PIN check passed)
+     * and the order should be auto-confirmed (status CONFIRMED) instead of
+     * waiting for staff confirmation. Ignored for CASH payments.
+     */
+    private boolean paymentVerified = false;
+
     @Size(max = 100)
     private String guestId;
 
@@ -83,6 +90,14 @@ public class PlaceOrderRequest {
 
     public void setPaymentMethod(PaymentMethod paymentMethod) {
         this.paymentMethod = paymentMethod;
+    }
+
+    public boolean isPaymentVerified() {
+        return paymentVerified;
+    }
+
+    public void setPaymentVerified(boolean paymentVerified) {
+        this.paymentVerified = paymentVerified;
     }
 
     public String getGuestId() {
