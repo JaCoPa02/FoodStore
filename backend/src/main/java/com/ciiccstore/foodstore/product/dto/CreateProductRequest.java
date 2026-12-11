@@ -1,5 +1,8 @@
 package com.ciiccstore.foodstore.product.dto;
 
+import com.ciiccstore.foodstore.product.ProductType;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -7,15 +10,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import com.ciiccstore.foodstore.product.ProductType;
-
 import java.math.BigDecimal;
+import java.util.List;
 
-/**
- * Request DTO for creating a new product (staff/admin only).
- * The product image is uploaded as a separate multipart file part,
- * not as an imageUrl string.
- */
 public class CreateProductRequest {
 
     @NotBlank
@@ -41,6 +38,9 @@ public class CreateProductRequest {
     private BigDecimal rating;
 
     private Boolean available = true;
+
+    @Valid
+    private List<@NotNull BundleItemRequest> bundleItems;
 
     public CreateProductRequest() {
     }
@@ -99,5 +99,13 @@ public class CreateProductRequest {
 
     public void setAvailable(Boolean available) {
         this.available = available;
+    }
+
+    public List<BundleItemRequest> getBundleItems() {
+        return bundleItems;
+    }
+
+    public void setBundleItems(List<BundleItemRequest> bundleItems) {
+        this.bundleItems = bundleItems;
     }
 }

@@ -1,8 +1,8 @@
-
 package com.ciiccstore.foodstore.product;
 
 import com.ciiccstore.foodstore.category.Category;
 import com.ciiccstore.foodstore.category.CategoryRepository;
+import com.ciiccstore.foodstore.product.dto.BundleItemRequest;
 import com.ciiccstore.foodstore.product.dto.BundleItemResponse;
 import com.ciiccstore.foodstore.product.dto.CategoryResponse;
 import com.ciiccstore.foodstore.product.dto.CreateProductRequest;
@@ -23,7 +23,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ProductService {
@@ -102,6 +105,10 @@ public class ProductService {
         return toProductResponse(product);
     }
 
+    // ========================================================================
+    // CREATE PRODUCT
+    // ========================================================================
+
     @Transactional
     public ProductResponse createProduct(
             CreateProductRequest request,
@@ -113,6 +120,21 @@ public class ProductService {
                         "Category not found."
                 ));
 
+        List<BundleItem> bundleItems = new ArrayList<>();
+
+        if (request.getType() == ProductType.BUNDLE) {
+            bundleItems = resolveBundleItems(
+                    request.getBundleItems(),
+                    null
+            );
+        } else if (request.getBundleItems() != null
+                && !request.getBundleItems().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only bundle products can contain bundle items."
+            );
+        }
+
         String imageUrl = null;
 
         if (image != null && !image.isEmpty()) {
@@ -120,23 +142,43 @@ public class ProductService {
         }
 
         Product product = new Product();
+
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
         product.setImageUrl(imageUrl);
         product.setType(request.getType());
         product.setCategory(category);
+
         product.setAvailable(
-                request.getAvailable() != null ? request.getAvailable() : true
+                request.getAvailable() != null
+                        ? request.getAvailable()
+                        : true
         );
+
         product.setRating(
-                request.getRating() != null ? request.getRating() : BigDecimal.ZERO
+                request.getRating() != null
+                        ? request.getRating()
+                        : BigDecimal.ZERO
         );
 
         Product saved = productRepository.save(product);
 
+        if (!bundleItems.isEmpty()) {
+            for (BundleItem bundleItem : bundleItems) {
+                bundleItem.setBundle(saved);
+                saved.getBundleItems().add(bundleItem);
+            }
+
+            saved = productRepository.save(saved);
+        }
+
         return toProductResponse(saved);
     }
+
+    // ========================================================================
+    // UPDATE PRODUCT
+    // ========================================================================
 
     @Transactional
     public ProductResponse updateProduct(
@@ -146,6 +188,39 @@ public class ProductService {
     ) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
+
+        ProductType resultingType = request.getType() != null
+                ? request.getType()
+                : product.getType();
+
+        List<BundleItem> replacementBundleItems = null;
+
+        if (resultingType == ProductType.BUNDLE) {
+
+            if (request.getBundleItems() != null) {
+                replacementBundleItems = resolveBundleItems(
+                        request.getBundleItems(),
+                        product.getId()
+                );
+            } else if (
+                    product.getType() != ProductType.BUNDLE
+                            || product.getBundleItems().isEmpty()
+            ) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "A bundle must contain at least one product."
+                );
+            }
+
+        } else if (
+                request.getBundleItems() != null
+                        && !request.getBundleItems().isEmpty()
+        ) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only bundle products can contain bundle items."
+            );
+        }
 
         if (request.getName() != null) {
             product.setName(request.getName());
@@ -166,16 +241,15 @@ public class ProductService {
             newImageUrl = fileStorageService.saveFile(image);
         }
 
-        if (request.getType() != null) {
-            product.setType(request.getType());
-        }
+        product.setType(resultingType);
 
         if (request.getCategoryId() != null) {
-            Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Category not found."
-                    ));
+            Category category = categoryRepository.findById(
+                    request.getCategoryId()
+            ).orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Category not found."
+            ));
 
             product.setCategory(category);
         }
@@ -185,6 +259,21 @@ public class ProductService {
         }
 
         product.setImageUrl(newImageUrl);
+
+        // A SINGLE product cannot retain bundle components.
+        if (resultingType == ProductType.SINGLE) {
+            product.getBundleItems().clear();
+        }
+
+        // Replace bundle contents only when the request supplies them.
+        if (replacementBundleItems != null) {
+            product.getBundleItems().clear();
+
+            for (BundleItem bundleItem : replacementBundleItems) {
+                bundleItem.setBundle(product);
+                product.getBundleItems().add(bundleItem);
+            }
+        }
 
         Product saved = productRepository.save(product);
 
@@ -201,6 +290,81 @@ public class ProductService {
         return toProductResponse(saved);
     }
 
+    // ========================================================================
+    // BUNDLE VALIDATION AND COMPONENT RESOLUTION
+    // ========================================================================
+
+    private List<BundleItem> resolveBundleItems(
+            List<BundleItemRequest> requests,
+            Long bundleProductId
+    ) {
+        if (requests == null || requests.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A bundle must contain at least one product."
+            );
+        }
+
+        List<BundleItem> result = new ArrayList<>();
+        Set<Long> selectedProductIds = new HashSet<>();
+
+        for (BundleItemRequest request : requests) {
+
+            if (request == null
+                    || request.getProductId() == null
+                    || request.getQuantity() == null
+                    || request.getQuantity() < 1) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Each bundle item must have a product and a quantity of at least 1."
+                );
+            }
+
+            Long componentId = request.getProductId();
+
+            if (bundleProductId != null
+                    && bundleProductId.equals(componentId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "A product cannot contain itself."
+                );
+            }
+
+            if (!selectedProductIds.add(componentId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Duplicate products are not allowed in a bundle."
+                );
+            }
+
+            Product component = productRepository.findById(componentId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Bundle component product not found: " + componentId
+                    ));
+
+            if (component.getType() != ProductType.SINGLE) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Only SINGLE products can be included in a bundle: "
+                                + component.getName()
+                );
+            }
+
+            result.add(new BundleItem(
+                    null,
+                    component,
+                    request.getQuantity()
+            ));
+        }
+
+        return result;
+    }
+
+    // ========================================================================
+    // REMOVE PRODUCT IMAGE
+    // ========================================================================
+
     @Transactional
     public ProductResponse removeProductImage(Long id) {
         Product product = productRepository.findById(id)
@@ -212,7 +376,6 @@ public class ProductService {
 
         Product saved = productRepository.save(product);
 
-        // Delete the Cloudinary image only if no product references it.
         if (oldImageUrl != null) {
             boolean stillReferenced =
                     productRepository.existsByImageUrl(oldImageUrl);
@@ -225,6 +388,10 @@ public class ProductService {
         return toProductResponse(saved);
     }
 
+    // ========================================================================
+    // DEACTIVATE PRODUCT
+    // ========================================================================
+
     @Transactional
     public void deactivateProduct(Long id) {
         Product product = productRepository.findById(id)
@@ -235,7 +402,6 @@ public class ProductService {
         product.setAvailable(false);
         productRepository.save(product);
 
-        // Delete the Cloudinary image only if no product references it.
         if (imageUrl != null) {
             boolean stillReferenced =
                     productRepository.existsByImageUrl(imageUrl);
@@ -245,6 +411,10 @@ public class ProductService {
             }
         }
     }
+
+    // ========================================================================
+    // RESPONSE MAPPING
+    // ========================================================================
 
     private ProductResponse toProductResponse(Product product) {
 

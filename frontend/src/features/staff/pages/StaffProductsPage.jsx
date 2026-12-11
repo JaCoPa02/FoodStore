@@ -14,6 +14,7 @@ import {
   DialogTitle,
   Divider,
   FormControlLabel,
+  IconButton,
   InputAdornment,
   MenuItem,
   Paper,
@@ -52,11 +53,13 @@ import { formatPrice } from "../../../features/orders/utils/orderFormatters";
 
 import sanitizeError from "../../../utils/sanitizeError";
 
-// Accepted image types and the 5 MB limit mirror backend validation
-// (FileStorageService). Frontend validation is for UX; backend is authoritative.
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
-const MAX_IMAGE_DIMENSION = 2000; // pixels
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 2000;
 
 const PRODUCT_TYPES = [
   { value: "ALL", label: "All types" },
@@ -79,6 +82,7 @@ const EMPTY_FORM = {
   categoryId: "",
   available: true,
   removeImage: false,
+  bundleItems: [],
 };
 
 export default function StaffProductsPage() {
@@ -114,6 +118,10 @@ export default function StaffProductsPage() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
 
+  // ==========================================================================
+  // DATA LOADING
+  // ==========================================================================
+
   const loadProducts = useCallback(async (showRefresh = false) => {
     if (showRefresh) {
       setRefreshing(true);
@@ -143,7 +151,7 @@ export default function StaffProductsPage() {
       const data = await getAdminCategories();
       setCategories(Array.isArray(data) ? data : []);
     } catch {
-      // Non-fatal: categories are optional for product creation.
+      // Categories are optional for product creation.
     } finally {
       setCategoriesLoading(false);
     }
@@ -153,7 +161,7 @@ export default function StaffProductsPage() {
     loadCategories();
   }, [loadCategories]);
 
-  // Revoke object URLs for image previews to free memory.
+  // Revoke preview URLs when they are replaced or the component unmounts.
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -162,8 +170,12 @@ export default function StaffProductsPage() {
     };
   }, [previewUrl]);
 
+  // ==========================================================================
+  // FORM MANAGEMENT
+  // ==========================================================================
+
   const resetForm = () => {
-    setForm({ ...EMPTY_FORM });
+    setForm({ ...EMPTY_FORM, bundleItems: [] });
     setCurrentImageUrl(null);
     setPreviewUrl(null);
     setImageError(null);
@@ -189,8 +201,14 @@ export default function StaffProductsPage() {
       image: null,
       type: product.type || "SINGLE",
       categoryId: product.category?.id ? String(product.category.id) : "",
-      available: Boolean(product.available),
+      available: product.available !== false,
       removeImage: false,
+
+      // Initialize existing bundle components when editing.
+      bundleItems: (product.bundleItems || []).map((bundleItem) => ({
+        productId: String(bundleItem.item?.id ?? ""),
+        quantity: String(bundleItem.quantity ?? 1),
+      })),
     });
 
     setCurrentImageUrl(product.imageUrl || null);
@@ -207,6 +225,8 @@ export default function StaffProductsPage() {
     setOpen(true);
   };
 
+  const isBusy = (id) => Boolean(busy[id]);
+
   const closeDialog = () => {
     if (isBusy(editingId || "new")) return;
 
@@ -217,11 +237,66 @@ export default function StaffProductsPage() {
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setForm((prev) => ({
-      ...prev,
+    setForm((previous) => ({
+      ...previous,
       [name]: value,
     }));
   };
+
+  // ==========================================================================
+  // BUNDLE ITEM MANAGEMENT
+  // ==========================================================================
+
+  const addBundleItem = () => {
+    const usedIds = new Set(form.bundleItems.map((item) => item.productId));
+
+    const availableProduct = products.find(
+      (product) =>
+        product.type === "SINGLE" &&
+        product.available !== false &&
+        !usedIds.has(String(product.id)),
+    );
+
+    if (!availableProduct) {
+      setError("There are no additional available single products to add.");
+      return;
+    }
+
+    setError("");
+
+    setForm((previous) => ({
+      ...previous,
+      bundleItems: [
+        ...previous.bundleItems,
+        {
+          productId: String(availableProduct.id),
+          quantity: "1",
+        },
+      ],
+    }));
+  };
+
+  const updateBundleItem = (index, field, value) => {
+    setForm((previous) => ({
+      ...previous,
+      bundleItems: previous.bundleItems.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item,
+      ),
+    }));
+  };
+
+  const removeBundleItem = (index) => {
+    setForm((previous) => ({
+      ...previous,
+      bundleItems: previous.bundleItems.filter(
+        (_, itemIndex) => itemIndex !== index,
+      ),
+    }));
+  };
+
+  // ==========================================================================
+  // IMAGE MANAGEMENT
+  // ==========================================================================
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0] ?? null;
@@ -230,65 +305,100 @@ export default function StaffProductsPage() {
     setImageInfo(null);
 
     if (!file) {
-      setForm((prev) => ({ ...prev, image: null, removeImage: false }));
+      setForm((previous) => ({
+        ...previous,
+        image: null,
+        removeImage: false,
+      }));
+
       setPreviewUrl(null);
       return;
     }
 
-    // Validate file type (MIME type from the browser).
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
       setImageError(
-        "Unsupported file type. Only JPEG, PNG, and WEBP images are allowed."
+        "Unsupported file type. Only JPEG, PNG, and WEBP images are allowed.",
       );
+
       event.target.value = "";
       return;
     }
 
-    // Validate file size.
     if (file.size > MAX_IMAGE_SIZE) {
       setImageError(
-        `File too large (${(file.size / 1024 / 1024).toFixed(2)} MB). Maximum size is 5 MB.`
+        `File too large (${(file.size / 1024 / 1024).toFixed(2)} MB). Maximum size is 5 MB.`,
       );
+
       event.target.value = "";
       return;
     }
 
-    // Read the file to validate dimensions and generate a preview.
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
+
     img.onload = () => {
-      if (
-        img.width > MAX_IMAGE_DIMENSION ||
-        img.height > MAX_IMAGE_DIMENSION
-      ) {
+      if (img.width > MAX_IMAGE_DIMENSION || img.height > MAX_IMAGE_DIMENSION) {
         URL.revokeObjectURL(objectUrl);
+
         setImageError(
-          `Image dimensions (${img.width}x${img.height}px) exceed the maximum of ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION}px.`
+          `Image dimensions (${img.width}x${img.height}px) exceed the maximum of ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION}px.`,
         );
-        setForm((prev) => ({ ...prev, image: null }));
+
+        setForm((previous) => ({
+          ...previous,
+          image: null,
+        }));
+
         setPreviewUrl(null);
         return;
       }
-      setImageInfo({ width: img.width, height: img.height, size: file.size });
+
+      setImageInfo({
+        width: img.width,
+        height: img.height,
+        size: file.size,
+      });
+
       setPreviewUrl(objectUrl);
     };
+
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
+
       setImageError("Unable to read the image file. It may be corrupted.");
-      setForm((prev) => ({ ...prev, image: null }));
+
+      setForm((previous) => ({
+        ...previous,
+        image: null,
+      }));
+
       setPreviewUrl(null);
     };
+
     img.src = objectUrl;
 
-    setForm((prev) => ({ ...prev, image: file, removeImage: false }));
+    setForm((previous) => ({
+      ...previous,
+      image: file,
+      removeImage: false,
+    }));
   };
 
   const handleRemoveImage = () => {
-    setForm((prev) => ({ ...prev, image: null, removeImage: true }));
+    setForm((previous) => ({
+      ...previous,
+      image: null,
+      removeImage: true,
+    }));
+
     setPreviewUrl(null);
     setImageError(null);
     setImageInfo(null);
   };
+
+  // ==========================================================================
+  // CATEGORY MANAGEMENT
+  // ==========================================================================
 
   const handleCreateNewCategory = async () => {
     if (!newCategoryName.trim()) return;
@@ -304,10 +414,12 @@ export default function StaffProductsPage() {
 
       setCategories((previous) => [...previous, created]);
       setSelectedCategory(created.name);
+
       setForm((previous) => ({
         ...previous,
         categoryId: String(created.id),
       }));
+
       setNewCategoryName("");
       setSuccess(`Category "${created.name}" created.`);
     } catch (err) {
@@ -318,11 +430,43 @@ export default function StaffProductsPage() {
   };
 
   const handleAvailabilityChange = (event) => {
-    setForm((prev) => ({
-      ...prev,
+    setForm((previous) => ({
+      ...previous,
       available: event.target.checked,
     }));
   };
+
+  // ==========================================================================
+  // BUNDLE VALIDATION
+  // ==========================================================================
+
+  const availableSingleProducts = products.filter(
+    (product) => product.type === "SINGLE" && product.available !== false,
+  );
+
+  const selectedBundleIds = new Set(
+    form.bundleItems.map((item) => item.productId),
+  );
+
+  const canAddBundleItem = availableSingleProducts.some(
+    (product) => !selectedBundleIds.has(String(product.id)),
+  );
+
+  const bundleFormInvalid =
+    form.type === "BUNDLE" &&
+    (form.bundleItems.length === 0 ||
+      form.bundleItems.some(
+        (item) =>
+          !item.productId ||
+          !Number.isInteger(Number(item.quantity)) ||
+          Number(item.quantity) < 1,
+      ) ||
+      new Set(form.bundleItems.map((item) => item.productId)).size !==
+        form.bundleItems.length);
+
+  // ==========================================================================
+  // SUBMIT PRODUCT
+  // ==========================================================================
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -348,17 +492,47 @@ export default function StaffProductsPage() {
       return;
     }
 
-    setBusy((prev) => ({
-      ...prev,
+    // Validate bundle components before sending the request.
+    if (form.type === "BUNDLE") {
+      if (form.bundleItems.length === 0) {
+        setError("A bundle must contain at least one product.");
+        return;
+      }
+
+      const invalidItem = form.bundleItems.some(
+        (item) =>
+          !item.productId ||
+          !Number.isInteger(Number(item.quantity)) ||
+          Number(item.quantity) < 1,
+      );
+
+      if (invalidItem) {
+        setError(
+          "Please select a product and enter a valid quantity for every bundle item.",
+        );
+        return;
+      }
+
+      const selectedIds = form.bundleItems.map((item) => item.productId);
+
+      if (new Set(selectedIds).size !== selectedIds.length) {
+        setError("A product cannot be added more than once to a bundle.");
+        return;
+      }
+    }
+
+    setBusy((previous) => ({
+      ...previous,
       [busyKey]: true,
     }));
 
-    // Auto-create the category if the user typed a new name that doesn't exist yet.
+    // Resolve the selected category or create it if it is new.
     let categoryId = form.categoryId ? Number(form.categoryId) : undefined;
 
     if (!categoryId && selectedCategory.trim()) {
       const existing = categories.find(
-        (c) => c.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
+        (category) =>
+          category.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
       );
 
       if (existing) {
@@ -371,34 +545,46 @@ export default function StaffProductsPage() {
           });
 
           setCategories((previous) => [...previous, created]);
+
           categoryId = created.id;
           setNewCategoryName("");
           setSuccess(`Category "${created.name}" created.`);
         } catch (err) {
-          setBusy((prev) => ({
-            ...prev,
+          setBusy((previous) => ({
+            ...previous,
             [busyKey]: false,
           }));
+
           setError(sanitizeError(err));
           return;
         }
       }
     }
 
-    try {
-      const payload = {
-        request: {
-          name: form.name.trim(),
-          description: form.description.trim(),
-          price: Number(form.price),
-          type: form.type,
-          categoryId,
-          available: Boolean(form.available),
-          removeImage: form.removeImage,
-        },
-        image: form.image,
-      };
+    // Keep the same multipart request structure used by admin products.
+    const payload = {
+      request: {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        price: Number(form.price),
+        type: form.type,
+        categoryId,
+        available: Boolean(form.available),
+        removeImage: form.removeImage,
 
+        ...(form.type === "BUNDLE"
+          ? {
+              bundleItems: form.bundleItems.map((item) => ({
+                productId: Number(item.productId),
+                quantity: Number(item.quantity),
+              })),
+            }
+          : {}),
+      },
+      image: form.image,
+    };
+
+    try {
       if (editing && id) {
         await updateProduct(id, payload);
         setSuccess("Product updated successfully.");
@@ -414,12 +600,16 @@ export default function StaffProductsPage() {
     } catch (err) {
       setError(sanitizeError(err));
     } finally {
-      setBusy((prev) => ({
-        ...prev,
+      setBusy((previous) => ({
+        ...previous,
         [busyKey]: false,
       }));
     }
   };
+
+  // ==========================================================================
+  // DEACTIVATE PRODUCT
+  // ==========================================================================
 
   const handleDeactivate = async () => {
     if (!deactivateTarget) return;
@@ -429,33 +619,36 @@ export default function StaffProductsPage() {
     setError("");
     setSuccess("");
 
-    setBusy((prev) => ({
-      ...prev,
+    setBusy((previous) => ({
+      ...previous,
       [id]: true,
     }));
 
     try {
       await deactivateProduct(id);
 
-      setProducts((prev) =>
-        prev.map((product) =>
+      setProducts((previous) =>
+        previous.map((product) =>
           product.id === id ? { ...product, available: false } : product,
         ),
       );
 
       setSuccess(`${deactivateTarget.name} has been deactivated.`);
+
       setDeactivateTarget(null);
     } catch (err) {
       setError(sanitizeError(err));
     } finally {
-      setBusy((prev) => ({
-        ...prev,
+      setBusy((previous) => ({
+        ...previous,
         [id]: false,
       }));
     }
   };
 
-  const isBusy = (id) => Boolean(busy[id]);
+  // ==========================================================================
+  // FILTERS AND SUMMARY
+  // ==========================================================================
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -470,8 +663,8 @@ export default function StaffProductsPage() {
 
       const matchesAvailability =
         availabilityFilter === "ALL" ||
-        (availabilityFilter === "AVAILABLE" && product.available) ||
-        (availabilityFilter === "INACTIVE" && !product.available);
+        (availabilityFilter === "AVAILABLE" && product.available !== false) ||
+        (availabilityFilter === "INACTIVE" && product.available === false);
 
       return matchesSearch && matchesType && matchesAvailability;
     });
@@ -480,12 +673,18 @@ export default function StaffProductsPage() {
   const summary = useMemo(
     () => ({
       total: products.length,
-      available: products.filter((product) => product.available).length,
-      inactive: products.filter((product) => !product.available).length,
+      available: products.filter((product) => product.available !== false)
+        .length,
+      inactive: products.filter((product) => product.available === false)
+        .length,
       bundles: products.filter((product) => product.type === "BUNDLE").length,
     }),
     [products],
   );
+
+  // ==========================================================================
+  // RENDER
+  // ==========================================================================
 
   return (
     <Box sx={{ py: 1, minHeight: 0 }}>
@@ -500,9 +699,7 @@ export default function StaffProductsPage() {
         }}
       >
         <Box>
-          <Typography variant="h4" sx={{
-            fontWeight: 800
-          }}>
+          <Typography variant="h4" sx={{ fontWeight: 800 }}>
             Product Management
           </Typography>
 
@@ -651,9 +848,7 @@ export default function StaffProductsPage() {
                 </Box>
               </Stack>
 
-              <Typography variant="h5" sx={{
-                fontWeight: 800
-              }}>
+              <Typography variant="h5" sx={{ fontWeight: 800 }}>
                 {item.value}
               </Typography>
             </Paper>
@@ -740,9 +935,7 @@ export default function StaffProductsPage() {
           mb: 2,
         }}
       >
-        <Typography variant="subtitle1" sx={{
-          fontWeight: 700
-        }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
           Products
         </Typography>
 
@@ -773,12 +966,22 @@ export default function StaffProductsPage() {
             <CircularProgress />
           </Box>
         ) : filteredProducts.length === 0 ? (
-          <Box sx={{ textAlign: "center", py: 6, px: 2 }}>
-            <Package size={36} style={{ opacity: 0.45, marginBottom: 12 }} />
+          <Box
+            sx={{
+              textAlign: "center",
+              py: 6,
+              px: 2,
+            }}
+          >
+            <Package
+              size={36}
+              style={{
+                opacity: 0.45,
+                marginBottom: 12,
+              }}
+            />
 
-            <Typography sx={{
-              fontWeight: 700
-            }}>No products found</Typography>
+            <Typography sx={{ fontWeight: 700 }}>No products found</Typography>
 
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               {products.length === 0
@@ -839,7 +1042,10 @@ export default function StaffProductsPage() {
                   <Box sx={{ minWidth: 0 }}>
                     <Typography
                       variant="subtitle1"
-                      sx={{ overflowWrap: "anywhere", fontWeight: 750 }}
+                      sx={{
+                        overflowWrap: "anywhere",
+                        fontWeight: 750,
+                      }}
                     >
                       {product.name}
                     </Typography>
@@ -858,10 +1064,26 @@ export default function StaffProductsPage() {
                       {product.description || "No description provided."}
                     </Typography>
 
+                    {product.type === "BUNDLE" &&
+                      product.bundleItems?.length > 0 && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: "block", mt: 0.5 }}
+                        >
+                          {product.bundleItems.length} included product
+                          {product.bundleItems.length !== 1 ? "s" : ""}
+                        </Typography>
+                      )}
+
                     <Stack
                       direction="row"
                       spacing={0.75}
-                      sx={{ mt: 1, flexWrap: "wrap", rowGap: 0.75 }}
+                      sx={{
+                        mt: 1,
+                        flexWrap: "wrap",
+                        rowGap: 0.75,
+                      }}
                     >
                       <Chip
                         label={
@@ -873,9 +1095,13 @@ export default function StaffProductsPage() {
                       />
 
                       <Chip
-                        label={product.available ? "Available" : "Inactive"}
+                        label={
+                          product.available !== false ? "Available" : "Inactive"
+                        }
                         size="small"
-                        color={product.available ? "success" : "default"}
+                        color={
+                          product.available !== false ? "success" : "default"
+                        }
                         sx={{ fontWeight: 600 }}
                       />
                     </Stack>
@@ -884,8 +1110,11 @@ export default function StaffProductsPage() {
                       variant="subtitle1"
                       sx={{
                         mt: 1,
-                        display: { xs: "block", md: "none" },
-                        fontWeight: 800
+                        display: {
+                          xs: "block",
+                          md: "none",
+                        },
+                        fontWeight: 800,
                       }}
                     >
                       {formatPrice(product.price)}
@@ -896,13 +1125,25 @@ export default function StaffProductsPage() {
                   <Stack
                     spacing={1}
                     sx={{
-                      alignItems: { xs: "flex-start", md: "flex-end" },
-                      gridColumn: { xs: "1 / -1", md: "auto" },
+                      alignItems: {
+                        xs: "flex-start",
+                        md: "flex-end",
+                      },
+                      gridColumn: {
+                        xs: "1 / -1",
+                        md: "auto",
+                      },
                     }}
                   >
                     <Typography
                       variant="h6"
-                      sx={{ display: { xs: "none", md: "block" }, fontWeight: 800 }}
+                      sx={{
+                        display: {
+                          xs: "none",
+                          md: "block",
+                        },
+                        fontWeight: 800,
+                      }}
                     >
                       {formatPrice(product.price)}
                     </Typography>
@@ -922,7 +1163,7 @@ export default function StaffProductsPage() {
                         Edit
                       </Button>
 
-                      {product.available && (
+                      {product.available !== false && (
                         <Button
                           size="small"
                           variant="outlined"
@@ -954,7 +1195,10 @@ export default function StaffProductsPage() {
         )}
       </Paper>
 
-      {/* Add/Edit Product Dialog */}
+      {/* ================================================================== */}
+      {/* ADD / EDIT PRODUCT DIALOG                                         */}
+      {/* ================================================================== */}
+
       <Dialog
         open={open}
         onClose={closeDialog}
@@ -965,18 +1209,28 @@ export default function StaffProductsPage() {
         slotProps={{
           paper: {
             sx: {
-              borderRadius: { xs: "12px", sm: "14px" },
-              m: { xs: 1.5, sm: 3 },
+              borderRadius: {
+                xs: "12px",
+                sm: "14px",
+              },
+              m: {
+                xs: 1.5,
+                sm: 3,
+              },
               width: "100%",
+              overflowY: "auto",
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+              "&::-webkit-scrollbar": {
+                display: "none",
+              },
             },
           },
         }}
       >
         <Box component="form" onSubmit={handleSubmit}>
           <DialogTitle component="div" sx={{ pb: 1 }}>
-            <Typography variant="h6" sx={{
-              fontWeight: 800
-            }}>
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>
               {editing ? "Edit Product" : "Add Product"}
             </Typography>
 
@@ -987,7 +1241,15 @@ export default function StaffProductsPage() {
             </Typography>
           </DialogTitle>
 
-          <DialogContent>
+          <DialogContent
+            sx={{
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+              "&::-webkit-scrollbar": {
+                display: "none",
+              },
+            }}
+          >
             {error && (
               <Alert severity="error" sx={{ mb: 2, borderRadius: "8px" }}>
                 {error}
@@ -1066,7 +1328,195 @@ export default function StaffProductsPage() {
                 </TextField>
               </Box>
 
-              {/* Image upload section */}
+              {/* ======================================================== */}
+              {/* BUNDLE COMPONENTS                                        */}
+              {/* ======================================================== */}
+
+              {form.type === "BUNDLE" && (
+                <Box
+                  sx={{
+                    p: 1.75,
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: "8px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1.5,
+                  }}
+                >
+                  <Box>
+                    <Typography variant="body1" sx={{ fontWeight: 800 }}>
+                      Included Items
+                    </Typography>
+
+                    <Typography variant="caption" color="text.secondary">
+                      Choose the single products included in this bundle and
+                      specify their quantities.
+                    </Typography>
+                  </Box>
+
+                  {form.bundleItems.length === 0 ? (
+                    <Box
+                      sx={{
+                        py: 2.5,
+                        px: 1.5,
+                        textAlign: "center",
+                        border: 1,
+                        borderStyle: "dashed",
+                        borderColor: "divider",
+                        borderRadius: 1.5,
+                      }}
+                    >
+                      <Package size={25} color="#9e9e9e" />
+
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: 700,
+                          mt: 1,
+                        }}
+                      >
+                        No items added yet
+                      </Typography>
+
+                      <Typography variant="caption" color="text.secondary">
+                        Add at least one single product to this bundle.
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Stack spacing={1.25}>
+                      {form.bundleItems.map((bundleItem, index) => {
+                        // Keep an already-selected inactive product
+                        // available in the editor when editing a bundle.
+                        const options = products.filter(
+                          (product) =>
+                            product.type === "SINGLE" &&
+                            (product.available !== false ||
+                              String(product.id) === bundleItem.productId),
+                        );
+
+                        return (
+                          <Box
+                            key={`${index}-${bundleItem.productId}`}
+                            sx={{
+                              display: "grid",
+                              gridTemplateColumns: {
+                                xs: "minmax(0, 1fr) 90px 40px",
+                                sm: "minmax(0, 1fr) 110px 40px",
+                              },
+                              gap: 1,
+                              alignItems: "center",
+                            }}
+                          >
+                            <TextField
+                              select
+                              label={`Product ${index + 1}`}
+                              value={bundleItem.productId}
+                              onChange={(event) =>
+                                updateBundleItem(
+                                  index,
+                                  "productId",
+                                  event.target.value,
+                                )
+                              }
+                              fullWidth
+                              size="small"
+                              disabled={isBusy(editingId || "new")}
+                            >
+                              <MenuItem value="" disabled>
+                                Select product
+                              </MenuItem>
+
+                              {options.map((product) => {
+                                const usedByAnotherRow = form.bundleItems.some(
+                                  (item, itemIndex) =>
+                                    itemIndex !== index &&
+                                    item.productId === String(product.id),
+                                );
+
+                                return (
+                                  <MenuItem
+                                    key={product.id}
+                                    value={String(product.id)}
+                                    disabled={usedByAnotherRow}
+                                  >
+                                    {product.name}
+                                    {product.available === false
+                                      ? " (Inactive)"
+                                      : ""}
+                                  </MenuItem>
+                                );
+                              })}
+                            </TextField>
+
+                            <TextField
+                              label="Quantity"
+                              type="number"
+                              size="small"
+                              value={bundleItem.quantity}
+                              onChange={(event) =>
+                                updateBundleItem(
+                                  index,
+                                  "quantity",
+                                  event.target.value,
+                                )
+                              }
+                              slotProps={{
+                                htmlInput: {
+                                  min: 1,
+                                  step: 1,
+                                },
+                              }}
+                              disabled={isBusy(editingId || "new")}
+                            />
+
+                            <IconButton
+                              color="error"
+                              aria-label="Remove bundle item"
+                              onClick={() => removeBundleItem(index)}
+                              disabled={isBusy(editingId || "new")}
+                            >
+                              <Delete size={18} />
+                            </IconButton>
+                          </Box>
+                        );
+                      })}
+                    </Stack>
+                  )}
+
+                  <Button
+                    variant="outlined"
+                    startIcon={<Plus size={17} />}
+                    onClick={addBundleItem}
+                    disabled={isBusy(editingId || "new") || !canAddBundleItem}
+                    sx={{
+                      alignSelf: "flex-start",
+                      textTransform: "none",
+                      fontWeight: 700,
+                    }}
+                  >
+                    Add Item
+                  </Button>
+
+                  {!canAddBundleItem && availableSingleProducts.length > 0 && (
+                    <Typography variant="caption" color="text.secondary">
+                      All available single products have already been selected.
+                    </Typography>
+                  )}
+
+                  {availableSingleProducts.length === 0 && (
+                    <Typography variant="caption" color="warning.main">
+                      Create an available SINGLE product first before adding
+                      bundle components.
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
+              {/* ======================================================== */}
+              {/* IMAGE UPLOAD                                             */}
+              {/* ======================================================== */}
+
               <Box
                 sx={{
                   p: 1.5,
@@ -1082,6 +1532,7 @@ export default function StaffProductsPage() {
                 <Typography variant="caption" sx={{ fontWeight: 700 }}>
                   Product Image
                 </Typography>
+
                 <Typography variant="caption" color="text.secondary">
                   JPEG, PNG, WEBP · Max 5 MB · Max 2000×2000 px
                 </Typography>
@@ -1091,9 +1542,9 @@ export default function StaffProductsPage() {
                   accept="image/jpeg,image/png,image/webp"
                   onChange={handleImageChange}
                   disabled={isBusy(editingId || "new")}
-                  sx={{
+                  style={{
                     width: "100%",
-                    mb: 1,
+                    marginBottom: 8,
                     display: "block",
                   }}
                 />
@@ -1106,7 +1557,8 @@ export default function StaffProductsPage() {
 
                 {imageInfo && (
                   <Typography variant="caption" color="text.secondary">
-                    {imageInfo.width}×{imageInfo.height} px · {(imageInfo.size / 1024).toFixed(1)} KB
+                    {imageInfo.width}×{imageInfo.height} px ·{" "}
+                    {(imageInfo.size / 1024).toFixed(1)} KB
                   </Typography>
                 )}
 
@@ -1128,47 +1580,58 @@ export default function StaffProductsPage() {
                     startIcon={<Delete size={16} />}
                     onClick={handleRemoveImage}
                     disabled={isBusy(editingId || "new")}
-                    sx={{ textTransform: "none", alignSelf: "flex-start" }}
+                    sx={{
+                      textTransform: "none",
+                      alignSelf: "flex-start",
+                    }}
                   >
                     Remove Image
                   </Button>
                 )}
 
-                {(form.image || currentImageUrl || previewUrl) && !form.removeImage && (
-                  <Box
-                    sx={{
-                      p: 1,
-                      border: 1,
-                      borderColor: "divider",
-                      borderRadius: "6px",
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ display: "block", mb: 1 }}
-                    >
-                      Image Preview
-                    </Typography>
-
+                {(form.image || currentImageUrl || previewUrl) &&
+                  !form.removeImage && (
                     <Box
-                      component="img"
-                      src={previewUrl || currentImageUrl}
-                      alt="Product preview"
-                      onError={(event) => {
-                        event.currentTarget.style.display = "none";
-                      }}
                       sx={{
-                        display: "block",
-                        width: "100%",
-                        maxHeight: 160,
-                        objectFit: "contain",
+                        p: 1,
+                        border: 1,
+                        borderColor: "divider",
                         borderRadius: "6px",
                       }}
-                    />
-                  </Box>
-                )}
+                    >
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          display: "block",
+                          mb: 1,
+                        }}
+                      >
+                        Image Preview
+                      </Typography>
+
+                      <Box
+                        component="img"
+                        src={previewUrl || currentImageUrl}
+                        alt="Product preview"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                        sx={{
+                          display: "block",
+                          width: "100%",
+                          maxHeight: 160,
+                          objectFit: "contain",
+                          borderRadius: "6px",
+                        }}
+                      />
+                    </Box>
+                  )}
               </Box>
+
+              {/* ======================================================== */}
+              {/* CATEGORY                                                 */}
+              {/* ======================================================== */}
 
               <Autocomplete
                 freeSolo
@@ -1176,29 +1639,42 @@ export default function StaffProductsPage() {
                 options={categories}
                 loading={categoriesLoading}
                 getOptionLabel={(option) =>
-                  typeof option === "string" ? option : option?.name ?? ""
+                  typeof option === "string" ? option : (option?.name ?? "")
                 }
                 onChange={(event, value) => {
                   if (value === null) {
                     setSelectedCategory("");
-                    setForm((previous) => ({ ...previous, categoryId: "" }));
+
+                    setForm((previous) => ({
+                      ...previous,
+                      categoryId: "",
+                    }));
+
                     return;
                   }
 
                   if (typeof value === "string") {
                     const trimmed = value.trim();
+
                     if (!trimmed) {
                       setSelectedCategory("");
-                      setForm((previous) => ({ ...previous, categoryId: "" }));
+
+                      setForm((previous) => ({
+                        ...previous,
+                        categoryId: "",
+                      }));
+
                       return;
                     }
 
                     const existing = categories.find(
-                      (c) => c.name.toLowerCase() === trimmed.toLowerCase(),
+                      (category) =>
+                        category.name.toLowerCase() === trimmed.toLowerCase(),
                     );
 
                     if (existing) {
                       setSelectedCategory(existing.name);
+
                       setForm((previous) => ({
                         ...previous,
                         categoryId: String(existing.id),
@@ -1208,6 +1684,7 @@ export default function StaffProductsPage() {
                     }
                   } else if (value && typeof value === "object") {
                     setSelectedCategory(value.name);
+
                     setForm((previous) => ({
                       ...previous,
                       categoryId: String(value.id),
@@ -1219,8 +1696,9 @@ export default function StaffProductsPage() {
 
                   if (
                     !categories.some(
-                      (c) =>
-                        c.name.toLowerCase() === value.trim().toLowerCase(),
+                      (category) =>
+                        category.name.toLowerCase() ===
+                        value.trim().toLowerCase(),
                     )
                   ) {
                     setForm((previous) => ({
@@ -1234,7 +1712,9 @@ export default function StaffProductsPage() {
                     typeof value === "string" &&
                     value.trim() &&
                     !categories.some(
-                      (c) => c.name.toLowerCase() === value.trim().toLowerCase(),
+                      (category) =>
+                        category.name.toLowerCase() ===
+                        value.trim().toLowerCase(),
                     )
                   ) {
                     setNewCategoryName(value.trim());
@@ -1256,6 +1736,7 @@ export default function StaffProductsPage() {
                   />
                 )}
               />
+
               {newCategoryName && (
                 <Button
                   size="small"
@@ -1263,11 +1744,21 @@ export default function StaffProductsPage() {
                   color="success"
                   onClick={handleCreateNewCategory}
                   disabled={creatingCategory}
-                  sx={{ mt: 1, textTransform: "none", fontWeight: 700 }}
+                  sx={{
+                    mt: 1,
+                    textTransform: "none",
+                    fontWeight: 700,
+                  }}
                 >
-                  {creatingCategory ? "Creating..." : `Create "${newCategoryName}"`}
+                  {creatingCategory
+                    ? "Creating..."
+                    : `Create "${newCategoryName}"`}
                 </Button>
               )}
+
+              {/* ======================================================== */}
+              {/* AVAILABILITY                                             */}
+              {/* ======================================================== */}
 
               <Paper
                 variant="outlined"
@@ -1286,9 +1777,7 @@ export default function StaffProductsPage() {
                   }
                   label={
                     <Box>
-                      <Typography variant="body2" sx={{
-                        fontWeight: 700
-                      }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
                         Available for ordering
                       </Typography>
 
@@ -1321,7 +1810,10 @@ export default function StaffProductsPage() {
               disabled={
                 isBusy(editingId || "new") ||
                 !form.name.trim() ||
-                form.price === ""
+                form.price === "" ||
+                Number(form.price) < 0 ||
+                !Number.isFinite(Number(form.price)) ||
+                bundleFormInvalid
               }
               startIcon={
                 isBusy(editingId || "new") ? (
@@ -1344,7 +1836,10 @@ export default function StaffProductsPage() {
         </Box>
       </Dialog>
 
-      {/* Deactivation confirmation */}
+      {/* ================================================================== */}
+      {/* DEACTIVATION CONFIRMATION                                         */}
+      {/* ================================================================== */}
+
       <Dialog
         open={Boolean(deactivateTarget)}
         onClose={() => {
@@ -1355,7 +1850,6 @@ export default function StaffProductsPage() {
         fullWidth
         maxWidth="xs"
         disableRestoreFocus
-        disableBackdropClick={isBusy(deactivateTarget?.id)}
       >
         <DialogTitle component="div" sx={{ fontWeight: 800 }}>
           Deactivate Product?

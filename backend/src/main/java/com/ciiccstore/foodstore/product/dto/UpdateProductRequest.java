@@ -1,18 +1,15 @@
 package com.ciiccstore.foodstore.product.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Size;
-
 import com.ciiccstore.foodstore.product.ProductType;
 
-import java.math.BigDecimal;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
-/**
- * Request DTO for updating an existing product (staff/admin only).
- * All fields are optional — only provided fields are updated.
- * The product image is uploaded as a separate multipart file part,
- * not as an imageUrl string.
- */
+import java.math.BigDecimal;
+import java.util.List;
+
 public class UpdateProductRequest {
 
     @Size(max = 150)
@@ -29,6 +26,9 @@ public class UpdateProductRequest {
     private Long categoryId;
 
     private Boolean available;
+
+    @Valid
+    private List<@NotNull BundleItemRequest> bundleItems;
 
     public UpdateProductRequest() {
     }
@@ -79,5 +79,13 @@ public class UpdateProductRequest {
 
     public void setAvailable(Boolean available) {
         this.available = available;
+    }
+
+    public List<BundleItemRequest> getBundleItems() {
+        return bundleItems;
+    }
+
+    public void setBundleItems(List<BundleItemRequest> bundleItems) {
+        this.bundleItems = bundleItems;
     }
 }
