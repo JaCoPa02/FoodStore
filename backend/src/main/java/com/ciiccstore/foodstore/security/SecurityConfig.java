@@ -1,20 +1,21 @@
+
 package com.ciiccstore.foodstore.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.web.cors.CorsConfiguration;
@@ -22,7 +23,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
-
 
 @Configuration
 @EnableWebSecurity
@@ -79,6 +79,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**")
                         .permitAll()
 
+                        // Public product and category endpoints.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/products",
@@ -99,6 +100,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/cart/**")
                         .permitAll()
 
+                        // Public authentication endpoints.
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/register",
@@ -117,6 +119,7 @@ public class SecurityConfig {
                                 "/api/auth/me"
                         ).authenticated()
 
+                        // Guest order placement and tracking.
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/orders"
@@ -132,15 +135,10 @@ public class SecurityConfig {
                                 "/api/orders/*"
                         ).permitAll()
 
-                        // WebSocket / STOMP endpoint for real-time order updates.
-                        // Permit-all so guests (no session) can connect. Ownership
-                        // is enforced client-side: guests only subscribe to orders
-                        // whose order code they know.
+                        // WebSocket / STOMP endpoint.
                         .requestMatchers("/ws/**").permitAll()
 
-                        // Customer self-service endpoints: customers manage their
-                        // own account, but admins can also access customer data
-                        // (orders, cart) for oversight.
+                        // Role-protected API endpoints.
                         .requestMatchers("/api/customer/**")
                         .hasAnyRole("CUSTOMER", "ADMIN")
 
@@ -153,7 +151,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
 
-                        .anyRequest().authenticated()
+                        // All other API endpoints require authentication.
+                        .requestMatchers("/api/**")
+                        .authenticated()
+
+                        // React frontend routes and static assets are public.
+                        .anyRequest().permitAll()
                 )
 
                 .exceptionHandling(exception -> exception
@@ -213,12 +216,13 @@ public class SecurityConfig {
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
 
         repository.setCookiePath("/");
-        // CSRF cookie must be readable by JavaScript (X-XSRF-TOKEN header) but
-        // is marked SameSite=Strict so it is never sent cross-site, and Secure
-        // in production (HTTPS) so it is never sent over cleartext.
+
         repository.setCookieCustomizer(builder -> builder
                 .secure(Boolean.parseBoolean(
-                        System.getProperty("app.session.cookie-secure", "false")
+                        System.getProperty(
+                                "app.session.cookie-secure",
+                                "false"
+                        )
                 ))
                 .sameSite("Strict")
         );
@@ -232,15 +236,6 @@ public class SecurityConfig {
         CsrfTokenRequestAttributeHandler handler =
                 new CsrfTokenRequestAttributeHandler();
 
-        // csrfRequestAttributeName defaults to "_csrf" (non-null), which causes
-        // CsrfTokenRequestAttributeHandler.handle() to short-circuit and never
-        // invoke deferredCsrfToken.get(). Without that call,
-        // RepositoryDeferredCsrfToken.init() → saveToken() is never reached,
-        // so the XSRF-TOKEN cookie is never written on GET responses where CSRF
-        // protection is not required. Setting it to null forces getParameterName()
-        // to be evaluated during handle(), which triggers get() → saveToken(),
-        // so the cookie is set on every response. The _csrf request attribute is
-        // still populated because getParameterName() returns "_csrf".
         handler.setCsrfRequestAttributeName(null);
 
         return handler;
