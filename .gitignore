@@ -90,3 +90,7 @@ Thumbs.db
 .claude/
 CLAUDE.md
 memory/
+
+
+.env
+backend/.env
