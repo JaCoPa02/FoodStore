@@ -1,6 +1,10 @@
+
 package com.ciiccstore.foodstore.security;
 
 import com.ciiccstore.foodstore.product.ProductNotFoundException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -15,19 +19,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Global exception handling for the REST API.
- * <p>
- * Maps domain and validation exceptions to generic HTTP error responses so no
- * implementation details leak to the client. All messages are intentionally
- * generic to avoid information disclosure.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /**
-     * A requested resource (e.g. a product) was not found.
-     */
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     @ExceptionHandler(ProductNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleProductNotFound(
             ProductNotFoundException exception
@@ -36,15 +33,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", "The requested resource was not found."));
     }
 
-    /**
-     * Request body or parameter validation failed. Returns the offending
-     * fields so the client can correct the request.
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(
             MethodArgumentNotValidException exception
     ) {
         Map<String, String> fieldErrors = new HashMap<>();
+
         for (FieldError fieldError : exception.getBindingResult().getFieldErrors()) {
             fieldErrors.put(
                     fieldError.getField(),
@@ -61,13 +55,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
-    /**
-     * Method-level authorization denials (for example {@code @PreAuthorize} on
-     * controller methods) are raised inside the Spring AOP chain, after the
-     * filter chain has finished, so they are not seen by the filter chain's
-     * access denied handler. Map them to 403 to match that behaviour instead
-     * of letting the catch-all handler turn them into a 500.
-     */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, String>> handleAccessDenied(
             AccessDeniedException exception
@@ -76,11 +63,6 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", "Forbidden."));
     }
 
-    /**
-     * Maps a {@link ResponseStatusException} to its declared HTTP status code
-     * so that service-layer validation errors (e.g. 409 conflict, 403 forbidden)
-     * are returned with the correct status instead of a generic 500.
-     */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(
             ResponseStatusException exception
@@ -114,14 +96,14 @@ public class GlobalExceptionHandler {
         }
     }
 
-    /**
-     * Catch-all for unexpected errors. Returns a generic 500 without exposing
-     * stack traces or internal details.
-     */
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, String>> handleRuntime(
             RuntimeException exception
     ) {
+        // Log the complete exception on the server, never expose it to clients.
+        log.error("Unhandled runtime exception while processing API request", exception);
+
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("message", "An unexpected error occurred."));
-    }}
+    }
+}
