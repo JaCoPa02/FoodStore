@@ -173,7 +173,25 @@ public class AuthController {
         }
 
         // Two-step login: send OTC code, return "requires code" response.
-        emailVerificationService.initiateVerification(email, EmailVerificationPurpose.LOGIN);
+        if (emailVerificationService.hasUsableCode(
+                email,
+                EmailVerificationPurpose.LOGIN
+        ) && !emailVerificationService.canResend(
+                email,
+                EmailVerificationPurpose.LOGIN
+        )) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(Map.of(
+                        "message", "A verification code is already active. Enter the code sent to your email.",
+                        "requiresCode", true,
+                        "email", account.getEmail()
+                ));
+        }
+
+        emailVerificationService.initiateVerification(
+                email,
+                EmailVerificationPurpose.LOGIN
+        );
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of(
@@ -202,10 +220,9 @@ public class AuthController {
         try {
             emailVerificationService.verifyCode(email, purpose, request.getCode());
         } catch (VerificationCodeInvalidException | VerificationCodeRateLimitedException failed) {
-            loginAttemptService.recordFailedAttempt(email);
-            auditService.loginAttempt(email, false, "invalid verification code");
-            throw failed;
-        }
+                auditService.loginAttempt(email, false, "invalid verification code");
+                throw failed;
+                }
 
         // Code verified — clear earlier failures and record the event.
         loginAttemptService.recordSuccess(email);
@@ -282,9 +299,8 @@ public class AuthController {
 
             return ResponseEntity.ok(Map.of("message", "A new verification code has been sent."));
         } catch (VerificationCodeRateLimitedException limited) {
-            loginAttemptService.recordFailedAttempt(email);
-            auditService.loginAttempt(email, false, "resend rate limited");
-            throw limited;
+        auditService.loginAttempt(email, false, "resend rate limited");
+        throw limited;
         }
     }
 

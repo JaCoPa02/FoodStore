@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import com.ciiccstore.foodstore.security.email.VerificationCodeRateLimitedException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -70,6 +71,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(exception.getStatusCode())
                 .body(Map.of("message", politeMessage(exception.getStatusCode())));
+    }
+
+    @ExceptionHandler(VerificationCodeRateLimitedException.class)
+    public ResponseEntity<Map<String, String>> handleVerificationCodeRateLimited(
+            VerificationCodeRateLimitedException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("message", exception.getMessage()));
     }
 
     private String politeMessage(HttpStatusCode status) {

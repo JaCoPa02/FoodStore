@@ -105,6 +105,7 @@ public class EmailVerificationService {
      *
      * @return true when the code matches and the record is marked as used.
      */
+    @Transactional(noRollbackFor = VerificationCodeInvalidException.class)
     public boolean verifyCode(
             String email,
             EmailVerificationPurpose purpose,
@@ -126,7 +127,7 @@ public class EmailVerificationService {
             return throwInvalidCode();
         }
 
-        if (record.getAttemptCount() >= maxAttempts) {
+        if (record.isMaxAttemptsReached()) {
             return throwRateLimited();
         }
 
@@ -145,6 +146,24 @@ public class EmailVerificationService {
 
         repository.save(record);
         return throwInvalidCode();
+    }
+
+    public boolean hasUsableCode(
+        String email,
+        EmailVerificationPurpose purpose
+    ) {
+        String normalizedEmail = normalize(email);
+
+        return repository
+                .findByEmailAndPurposeAndUsedFalseOrderByCreatedAtDesc(
+                        normalizedEmail,
+                        purpose
+                )
+                .stream()
+                .anyMatch(record ->
+                        !record.isExpired()
+                                && !record.isMaxAttemptsReached()
+                );
     }
 
     /**
