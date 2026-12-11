@@ -1,7 +1,7 @@
 import Stomp from "stompjs";
 import SockJS from "sockjs-client";
 
-const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL || "http://localhost:8080";
+const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL || window.location.origin;
 
 let stompClient = null;
 let connected = false;

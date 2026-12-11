@@ -1,0 +1,27 @@
+
+# Environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Java build output
+**/target/
+**/build/
+
+# Node dependencies and build output
+**/node_modules/
+**/dist/
+**/dist-ssr/
+
+# IDE files
+.idea/
+.vscode/
+
+# Git
+.git/
+.gitignore
+
+# Logs
+*.log
+logs/
